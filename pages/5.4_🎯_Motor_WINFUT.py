@@ -140,18 +140,18 @@ def arredondar_tick_win(valor: float) -> int:
     return int(round(valor / 5.0) * 5)
 
 
-def barra_termometro_spread(spread: float):
+def barra_termometro_spread(spread: float, gatilho: float = 250.0, zona_morta: float = 60.0):
     clamped = max(-600.0, min(600.0, spread))
     pct = ((clamped + 600.0) / 1200.0) * 100.0
-    cor_ponteiro = "#00ff88" if spread <= -250 else ("#ff4b4b" if spread >= 250 else "#00d4ff")
-    status_txt = "WIN Barato — Viés Compra" if spread <= -250 else ("WIN Caro — Viés Venda" if spread >= 250 else "Neutro / Convergido")
+    cor_ponteiro = "#00ff88" if spread <= -gatilho else ("#ff4b4b" if spread >= gatilho else "#00d4ff")
+    status_txt = "WIN Barato — Viés Compra" if spread <= -gatilho else ("WIN Caro — Viés Venda" if spread >= gatilho else "Neutro / Convergido")
 
     html = f"""
     <div style="background:#161b24; border:1px solid #2a3a4a; border-radius:10px; padding:14px 20px; font-family:Arial,sans-serif; color:#e6edf3;">
         <div style="display:flex; justify-content:space-between; font-size:11px; color:#8b949e; margin-bottom:6px;">
-            <span>🟢 COMPRA (-250 pts)</span>
-            <span>⚪ ZONA MORTA (±60 pts)</span>
-            <span>🔴 VENDA (+250 pts)</span>
+            <span>🟢 COMPRA (-{gatilho:.0f} pts)</span>
+            <span>⚪ ZONA MORTA (±{zona_morta:.0f} pts)</span>
+            <span>🔴 VENDA (+{gatilho:.0f} pts)</span>
         </div>
         <div style="position:relative; height:18px; background:linear-gradient(90deg, #00cc44 0%, #1c2230 30%, #2a3a4a 45%, #2a3a4a 55%, #1c2230 70%, #ff4b4b 100%); border-radius:9px;">
             <div style="position:absolute; left:29.1%; top:0; bottom:0; width:2px; background:rgba(255,255,255,0.4);"></div>
@@ -297,9 +297,25 @@ def render_painel_ao_vivo():
 
     win_justo = ajuste_win * (1.0 + ibov_final)
     spread = win_atual - win_justo
-    cor_spread = "#00ff88" if spread <= -250 else ("#ff4b4b" if spread >= 250 else "#00d4ff")
 
-    st.caption(f"⏱️ Atualizado às **{agora.strftime('%H:%M:%S')}** · Modo Ativo: **`{modo_calc}`** · Ajuste WIN: `{ajuste_win:,.0f}`")
+    gatilho_ativo = 160.0 if agora_time >= dt_time(10, 0) else 250.0
+    zona_morta_ativa = 40.0 if agora_time >= dt_time(10, 0) else 60.0
+    stop_pts_ativo = 180 if agora_time >= dt_time(10, 0) else 250
+
+    cor_spread = "#00ff88" if spread <= -gatilho_ativo else ("#ff4b4b" if spread >= gatilho_ativo else "#00d4ff")
+
+    arq_leilao = COLETAS_DIR / "status_leilao_win.json"
+    if arq_leilao.exists() and agora_time < dt_time(9, 15):
+        try:
+            st_leilao = json.loads(arq_leilao.read_text(encoding="utf-8"))
+            if st_leilao.get("em_leilao"):
+                teorico = st_leilao.get("preco_teorico")
+                teorico_fmt = f"{float(teorico):,.0f}" if teorico else "Calculando..."
+                st.warning(f"⏸️ **WIN EM LEILÃO DE ABERTURA (Sniper Ativo)** · Preço Teórico: **`{teorico_fmt}`** vs WIN Justo: **`{win_justo:,.0f}`** — Disparos segurados até a abertura do book.")
+        except Exception:
+            pass
+
+    st.caption(f"⏱️ Atualizado às **{agora.strftime('%H:%M:%S')}** · Modo Ativo: **`{modo_calc}`** · Gatilho: **`±{gatilho_ativo:.0f} pts`** · Ajuste WIN: `{ajuste_win:,.0f}`")
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
@@ -307,14 +323,13 @@ def render_painel_ao_vivo():
     with c2:
         st.markdown(f'<div class="win-card"><div class="win-card-title">WIN Justo Calculado</div><div class="win-card-val" style="color:#00d4ff;">{win_justo:,.0f}</div><div class="win-card-sub" style="color:#8b949e;">IBOV Sint: {ibov_final*100:+.2f}%</div></div>', unsafe_allow_html=True)
     with c3:
-        st.markdown(f'<div class="win-card"><div class="win-card-title">Spread Operacional</div><div class="win-card-val" style="color:{cor_spread};">{spread:+.0f} pts</div><div class="win-card-sub" style="color:#8b949e;">Gatilho: ±250 pts</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="win-card"><div class="win-card-title">Spread Operacional</div><div class="win-card-val" style="color:{cor_spread};">{spread:+.0f} pts</div><div class="win-card-sub" style="color:#8b949e;">Gatilho: ±{gatilho_ativo:.0f} pts</div></div>', unsafe_allow_html=True)
     with c4:
         cor_di = "#00ff88" if var_di_bps < 0 else "#ff4b4b"
         st.markdown(f'<div class="win-card"><div class="win-card-title">Câmbio & Juros Longos</div><div class="win-card-val" style="color:{cor_di};">{var_di_bps:+.1f} bps</div><div class="win-card-sub" style="color:#c9d1d9;">WDO: {var_wdo_pct:+.2f}%</div></div>', unsafe_allow_html=True)
 
     st.markdown("")
-    barra_termometro_spread(spread)
-
+    barra_termometro_spread(spread, gatilho_ativo, zona_morta_ativa)
     es1 = obter_ativo(ativos, "SP500_FUT").get("variacao_pct") or 0.0
     nq1 = obter_ativo(ativos, "NASDAQ_FUT").get("variacao_pct") or 0.0
     vix = obter_ativo(ativos, "VIX").get("variacao_pct") or 0.0
@@ -325,13 +340,13 @@ def render_painel_ao_vivo():
     risk_off = (es1 < -1.0 or nq1 < -1.2 or vix > 8.0)
     risk_on = (es1 > 1.0 and nq1 > 1.2 and vix < -6.0)
 
-    if spread <= -GATILHO_SPREAD_PTS:
+    if spread <= -gatilho_ativo:
         bloqueado = estresse_local or risk_off
         entrada_lim = arredondar_tick_win(win_atual - 15)
         dist_alvo = abs(spread)
         alvo_parcial = arredondar_tick_win(entrada_lim + (dist_alvo * 0.55))
-        alvo_final = arredondar_tick_win(win_justo - ZONA_MORTA_PTS)
-        stop_tec = arredondar_tick_win(entrada_lim - 250)
+        alvo_final = arredondar_tick_win(win_justo - zona_morta_ativa)
+        stop_tec = arredondar_tick_win(entrada_lim - stop_pts_ativo)
         borda_boleta = "#ffb300" if bloqueado else "#00ff88"
         titulo_boleta = "⛔ COMPRA BLOQUEADA PELO FILTRO (NÃO ENVIAR ORDEM)" if bloqueado else "🟢 PLANO DE BOLETA — COMPRA LIMITADA (WIN DESCONTADO)"
 
@@ -343,19 +358,19 @@ def render_painel_ao_vivo():
                     <span>📌 <b>Ordem Limite Compra:</b> <code style="color:#00ff88; font-size:1rem;">{entrada_lim:,}</code> (15 pts abaixo)</span>
                     <span>🎯 <b>Alvo Parcial (55%):</b> <code>{alvo_parcial:,}</code> (+{alvo_parcial - entrada_lim} pts)</span>
                     <span>🏁 <b>Alvo Final (Zona Morta):</b> <code>{alvo_final:,}</code> (+{alvo_final - entrada_lim} pts)</span>
-                    <span>🛑 <b>Stop Técnico:</b> <code style="color:#ff6b6b;">{stop_tec:,}</code> (-250 pts)</span>
+                    <span>🛑 <b>Stop Técnico:</b> <code style="color:#ff6b6b;">{stop_tec:,}</code> (-{stop_pts_ativo} pts)</span>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-    elif spread >= GATILHO_SPREAD_PTS:
+    elif spread >= gatilho_ativo:
         bloqueado = risk_on
         entrada_lim = arredondar_tick_win(win_atual + 15)
         dist_alvo = abs(spread)
         alvo_parcial = arredondar_tick_win(entrada_lim - (dist_alvo * 0.55))
-        alvo_final = arredondar_tick_win(win_justo + ZONA_MORTA_PTS)
-        stop_tec = arredondar_tick_win(entrada_lim + 250)
+        alvo_final = arredondar_tick_win(win_justo + zona_morta_ativa)
+        stop_tec = arredondar_tick_win(entrada_lim + stop_pts_ativo)
         borda_boleta = "#ffb300" if bloqueado else "#ff4b4b"
         titulo_boleta = "⛔ VENDA BLOQUEADA PELO FILTRO (NÃO ENVIAR ORDEM)" if bloqueado else "🔴 PLANO DE BOLETA — VENDA LIMITADA (WIN SOBRECOMPRADO)"
 
@@ -367,25 +382,56 @@ def render_painel_ao_vivo():
                     <span>📌 <b>Ordem Limite Venda:</b> <code style="color:#ff4b4b; font-size:1rem;">{entrada_lim:,}</code> (15 pts acima)</span>
                     <span>🎯 <b>Alvo Parcial (55%):</b> <code>{alvo_parcial:,}</code> (+{entrada_lim - alvo_parcial} pts)</span>
                     <span>🏁 <b>Alvo Final (Zona Morta):</b> <code>{alvo_final:,}</code> (+{entrada_lim - alvo_final} pts)</span>
-                    <span>🛑 <b>Stop Técnico:</b> <code style="color:#ff6b6b;">{stop_tec:,}</code> (-250 pts)</span>
+                    <span>🛑 <b>Stop Técnico:</b> <code style="color:#ff6b6b;">{stop_tec:,}</code> (-{stop_pts_ativo} pts)</span>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
     else:
-        gatilho_compra = arredondar_tick_win(win_justo - GATILHO_SPREAD_PTS)
-        gatilho_venda = arredondar_tick_win(win_justo + GATILHO_SPREAD_PTS)
+        gatilho_compra = arredondar_tick_win(win_justo - gatilho_ativo)
+        gatilho_venda = arredondar_tick_win(win_justo + gatilho_ativo)
         st.markdown(
             f"""
             <div style="background:#161b24; border:1px solid #2a3a4a; border-radius:10px; padding:12px 18px; margin:8px 0 12px 0; font-size:0.88rem; color:#8b949e; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-                <span>⏳ <b>Aguardando Distorção (±250 pts):</b> Mercado dentro da faixa normal.</span>
+                <span>⏳ <b>Aguardando Distorção (±{gatilho_ativo:.0f} pts):</b> Mercado dentro da faixa normal.</span>
                 <span>🟢 <b>Arma Compra abaixo de:</b> <code style="color:#00ff88;">{gatilho_compra:,}</code></span>
                 <span>🔴 <b>Arma Venda acima de:</b> <code style="color:#ff4b4b;">{gatilho_venda:,}</code></span>
             </div>
             """,
             unsafe_allow_html=True,
         )
+    bova_var = obter_ativo(ativos, "BOVA11").get("variacao_pct")
+    ibov_ref_pct = float(bova_var) if bova_var is not None else (ibov_final * 100.0)
+
+    pontos_compra = 0
+    if ibov_ref_pct > 0.05: pontos_compra += 1
+    if var_di_bps < -1.0: pontos_compra += 1
+    if var_wdo_pct < -0.05: pontos_compra += 1
+    if es1 > 0.05: pontos_compra += 1
+
+    pontos_venda = 0
+    if ibov_ref_pct < -0.05: pontos_venda += 1
+    if var_di_bps > 1.0: pontos_venda += 1
+    if var_wdo_pct > 0.05: pontos_venda += 1
+    if es1 < -0.05: pontos_venda += 1
+
+    if pontos_compra >= 3 and not (estresse_local or risk_off):
+        cor_fluxo, txt_fluxo = "#00ff88", f"🟢 CONFLUÊNCIA DE ROMPIMENTO SETUP 10H: COMPRA FAVORECIDA ({pontos_compra}/4 motores a favor)"
+    elif pontos_venda >= 3 and not risk_on:
+        cor_fluxo, txt_fluxo = "#ff4b4b", f"🔴 CONFLUÊNCIA DE ROMPIMENTO SETUP 10H: VENDA FAVORECIDA ({pontos_venda}/4 motores a favor)"
+    else:
+        cor_fluxo, txt_fluxo = "#ffb300", f"🟡 CONFLUÊNCIA DE ROMPIMENTO SETUP 10H: FLUXO MISTO (Compra {pontos_compra}/4 · Venda {pontos_venda}/4)"
+
+    st.markdown(
+        f"""
+        <div style="background:#161b24; border:1px solid #2a3a4a; border-left:4px solid {cor_fluxo}; border-radius:8px; padding:10px 16px; margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:0.86rem;">
+            <span style="font-weight:800; color:{cor_fluxo};">{txt_fluxo}</span>
+            <span style="color:#c9d1d9;">BOVA11: <b>{ibov_ref_pct:+.2f}%</b> · DI31: <b>{var_di_bps:+.1f} bps</b> · WDO: <b>{var_wdo_pct:+.2f}%</b> · SP500: <b>{es1:+.2f}%</b></span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     col_cb1, col_cb2 = st.columns(2)
     with col_cb1:
@@ -551,12 +597,18 @@ def render_conceitos_dicas():
             eliminando o delay de 15 minutos das cotações gratuitas da NYSE e refletindo as ~85 ações da B3 em tempo real.
         </div>
         <div class="tip-card">
-            <b>3. Integração SMC (Modo Observador vs Filtro Ativo):</b><br>
+            <b>3. Validador de Rompimentos (Setup 10h00 — Confluência BOVA11 + DI31 + WDO + SP500):</b><br>
+            Cruza os 4 motores institucionais em tempo real para validar rompimentos técnicos:<br>
+            • <b>4/4 ou 3/4 a favor:</b> 🟢 <b>FLUXO ALINHADO PARA COMPRA</b> (ou 🔴 <b>FLUXO ALINHADO PARA VENDA</b>) — rompimento técnico com respaldo institucional completo.<br>
+            • <b>2/4 (Misto):</b> 🟡 <b>FLUXO DIVIDIDO / CAUTELA</b> — exigir volume alto ou parcial curta no rompimento.
+        </div>
+        <div class="tip-card">
+            <b>4. Integração SMC (Modo Observador vs Filtro Ativo):</b><br>
             Lê os Order Blocks, Fair Value Gaps e Liquidez (BSL/SSL) do gráfico de 5 minutos e o alinhamento M15/M5/M1. Em <b>Modo Observador</b> registra as zonas no log;
             em <b>Filtro Ativo</b> bloqueia compras contra OB de Venda ou tendência MTF alinhada em baixa (e vice-versa).
         </div>
         <div class="tip-card">
-            <b>4. Gestão de Risco & Dicas de Execução na Mesa:</b><br>
+            <b>5. Gestão de Risco & Dicas de Execução na Mesa:</b><br>
             • <b>Ordem Limite:</b> Posicione a entrada 10 a 20 pts atrás do último negócio (Bid na Compra / Ask na Venda) para evitar slippage.<br>
             • <b>Alvo Parcial:</b> Realize 50% a 60% do lote ao capturar metade do spread e proteja o restante no zero a zero (<i>breakeven</i>).<br>
             • <b>Alvo Final & Stop:</b> Convergência na Zona Morta (±60 pts) ou Stop Técnico de 250 pts / Stop Time de 15–20 minutos.

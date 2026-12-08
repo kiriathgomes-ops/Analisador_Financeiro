@@ -13,6 +13,18 @@ import shutil
 from datetime import datetime, time as dt_time
 from collections import deque
 
+################
+def publicar_status_leilao(em_leilao: bool, preco_teorico=None):
+    try:
+        with open(os.path.join("Coletas", "status_leilao_win.json"), "w", encoding="utf-8") as f:
+            json.dump({"timestamp": datetime.now().isoformat(), "em_leilao": bool(em_leilao), "preco_teorico": preco_teorico}, f)
+    except Exception:
+        pass
+################
+
+
+
+
 logger = logging.getLogger(__name__)
 
 # ==================== CONFIGURAÇÕES DE PASTAS ====================
@@ -463,6 +475,7 @@ def main():
                     print(f"[{agora}] 🟦 [LEILAO] Barra azul detectada — OCR ATIVO")
                 else:
                     print(f"[{agora}] ⬛ [LEILAO] Barra azul ausente — OCR PAUSADO")
+                    publicar_status_leilao(False, None)
                 ultimo_estado_azul = azul
 
             if not azul:
@@ -516,6 +529,7 @@ def main():
                     gap_ajuste, pos_ajuste, gap_fechamento, pos_fechamento, dist_poc, pos_poc, veredito, vies_geral = calcular_confluencia(preco, contexto, tendencia_micro)
 
                     os.system('cls' if os.name == 'nt' else 'clear')
+                    publicar_status_leilao(True, preco)
                     print(f"=== 🕒 {agora} | PREVISÃO DE ABERTURA === [{motivo}]")
                     print(f"💰 PREÇO TEÓRICO : {preco} (Conf: {conf:.2f})")
                     print(f"📊 GAP DO AJUSTE : {gap_ajuste:+.0f} pts [{pos_ajuste}]")

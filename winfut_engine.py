@@ -11,6 +11,11 @@ ARQUIVO_CONFIG_MOTOR = os.path.join(BASE_DIR, "Coletas", "config_motor.json")
 ARQUIVO_SMC_MTF = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_MTF.json")
 ARQUIVO_SMC_M5 = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_Regras.json")
 ARQUIVO_SMC_M1 = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_Regras_M1.json")
+ARQUIVO_STATUS_LEILAO = os.path.join(BASE_DIR, "Coletas", "status_leilao_win.json")
+ARQUIVO_HIST_SPREAD = os.path.join(BASE_DIR, "Coletas", "spread_historico.csv")
+
+
+
 
 os.makedirs(DIR_SNAPSHOTS, exist_ok=True)
 
@@ -329,6 +334,31 @@ def executar_ciclo():
 
     hora_fmt = agora.strftime("%H:%M:%S")
     print(f"[{hora_fmt}] [{modo_calc}] [SMC:{modo_smc}] WIN: {win_atual:.0f} | Justo: {win_justo:.0f} | Spread: {spread:+.0f} pts | DI: {var_di_bps:+.1f} bps | WDO: {var_wdo_pct:+.2f}%")
+
+    hora_fmt = agora.strftime("%H:%M:%S")
+    print(f"[{hora_fmt}] [{modo_calc}] [SMC:{modo_smc}] WIN: {win_atual:.0f} | Justo: {win_justo:.0f} | Spread: {spread:+.0f} pts | DI: {var_di_bps:+.1f} bps | WDO: {var_wdo_pct:+.2f}%")
+
+    # COLE AQUI O BLOCO DO CSV:
+    novo_csv = not os.path.exists(ARQUIVO_HIST_SPREAD)
+    with open(ARQUIVO_HIST_SPREAD, "a", encoding="utf-8") as f_csv:
+        if novo_csv:
+            f_csv.write("timestamp;modo;win_atual;win_justo;spread_pts;di_bps;wdo_pct\n")
+        f_csv.write(f"{agora.strftime('%Y-%m-%d %H:%M:%S')};{modo_calc};{win_atual:.0f};{win_justo:.1f};{spread:+.1f};{var_di_bps:+.1f};{var_wdo_pct:+.2f}\n")
+    
+
+
+    #############
+    if os.path.exists(ARQUIVO_STATUS_LEILAO):
+        try:
+            with open(ARQUIVO_STATUS_LEILAO, "r", encoding="utf-8") as f:
+                st_leilao = json.load(f)
+            if st_leilao.get("em_leilao") and agora_time < dt_time(9, 15):
+                teorico = st_leilao.get("preco_teorico")
+                print(f"[{hora_fmt}] ⏸️ EM LEILÃO (Sniper) | Teórico: {teorico} vs Justo: {win_justo:.0f} — Aguardando abertura...")
+                return
+        except Exception:
+            pass
+    #############
 
     if abs(spread) <= ZONA_MORTA_PTS:
         estado_motor["sinal_ativo"] = None
