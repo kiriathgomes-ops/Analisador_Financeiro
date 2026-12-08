@@ -17,7 +17,6 @@ from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
-
 # ================================================================
 # CONFIGURAÇÃO
 # ================================================================
@@ -44,17 +43,13 @@ ATIVOS = {
     "WIN": {
         "prefixo": "WIN",
         "descricao": "Mini Índice B3",
-        # "expiracao" = front-month (menor vencimento futuro) — correto p/ WIN/WDO
-        # "volume"    = maior liquidez do dia — correto p/ DI1
         "criterio": "expiracao"
     },
-
     "WDO": {
         "prefixo": "WDO",
         "descricao": "Mini Dólar B3",
         "criterio": "expiracao"
     },
-
     "DI1": {
         "prefixo": "DI1",
         "descricao": "DI Futuro B3",
@@ -129,11 +124,6 @@ def obter_contratos(prefixo):
 
     """
     Procura somente contratos reais do ativo (rápido).
-
-    Estratégia (evita symbols_get() de toda a corretora, que trava no Windows):
-      1) symbols_get(group="PREFIX*") se o broker suportar
-      2) Candidatos por código de mês B3 (ex: WINV26, WDOU26, DI1F27)
-      3) Fallback: varrer symbols_get() completo só se 1 e 2 falharem
     """
 
     terminal = mt5.terminal_info()
@@ -146,11 +136,8 @@ def obter_contratos(prefixo):
             return False
         if "$" in nome or "@" in nome:
             return False
-        # opções: C/P após o prefixo (heurística)
         resto = nome[len(prefixo):]
         if "C" in resto or "P" in resto:
-            # DI1 e WIN usam letras de mês; letras de opção costumam vir no meio
-            # Mantém filtro leve: se terminar com C/P + dígitos de strike, ignora
             if any(ch.isdigit() for ch in resto) and (resto.endswith("C") or resto.endswith("P")):
                 return False
         return True
@@ -178,9 +165,8 @@ def obter_contratos(prefixo):
         else:
             volume = bid = ask = last = 0.0
 
-        # fix59: session_volume = volume total do dia (liquidez real).
-        # Melhor que tick.volume para ativos com negociacao esparsa (DI1).
         session_volume = float(getattr(s, "session_volume", 0) or 0)
+        prev_close_val = float(getattr(s, "session_close", 0) or 0)  # <-- ADICIONAR ESTA LINHA
 
         return {
             "nome": nome,
@@ -191,6 +177,7 @@ def obter_contratos(prefixo):
             "bid": bid,
             "ask": ask,
             "last": last,
+            "prev_close": prev_close_val   # <-- ADICIONAR ESTA LINHA
         }
 
     contratos = []
@@ -220,7 +207,6 @@ def obter_contratos(prefixo):
             return contratos
 
     # ---- 2) Candidatos explícitos (mês B3 + ano) ----
-    # Códigos de mês B3: F G H J K M N Q U V X Z
     meses = list("FGHJKMNQUVXZ")
     agora_dt = datetime.now()
     anos = [agora_dt.year % 100, (agora_dt.year + 1) % 100]
@@ -228,7 +214,6 @@ def obter_contratos(prefixo):
     for aa in anos:
         for m in meses:
             candidatos.append(f"{prefixo}{m}{aa:02d}")
-    # Contínuos / genéricos comuns na Genial
     if prefixo == "WIN":
         candidatos.extend(["WIN$", "WINV26", "WINZ26"])
     elif prefixo == "WDO":
@@ -275,59 +260,19 @@ def obter_contratos(prefixo):
 def selecionar_contrato(prefixo, criterio="expiracao"):
 
     contratos = obter_contratos(prefixo)
-
     agora_dt = datetime.now()
-
     validos = []
 
     for c in contratos:
-
         expiracao = c["expiracao"]
-
-        # --------------------------------------------------------
-        # Sem data de vencimento
-        # --------------------------------------------------------
-
         if expiracao is None:
             continue
-
-        # --------------------------------------------------------
-        # Contrato vencido
-        # --------------------------------------------------------
-
         if expiracao <= agora_dt:
             continue
-
-        # --------------------------------------------------------
-        # Não considerar contratos sem mercado
-        # --------------------------------------------------------
-
-        if (
-            c["bid"] <= 0
-            and c["ask"] <= 0
-            and c["last"] <= 0
-        ):
+        if c["bid"] <= 0 and c["ask"] <= 0 and c["last"] <= 0:
             continue
-
         validos.append(c)
 
-    # ------------------------------------------------------------
-    # Ordenação
-    #
-    # Primeiro:
-    #   contrato vigente
-    #
-    # Depois:
-    #   maior volume
-    #
-    # ------------------------------------------------------------
-
-    # Criterio por ativo:
-    #   WIN/WDO → front-month (menor expiracao futura), volume desempata.
-    #   DI1     → maior volume (liquidez nao esta no vencimento mais
-    #             proximo; pula p/ jan. do ano seguinte).
-    # fix59: usa session_volume (liquidez do dia) com fallback pra
-    # tick.volume. Para DI1, tick.volume e ruido (poucos negocios).
     def _volume_efetivo(c):
         return c.get("session_volume") or c["volume"]
 
@@ -347,11 +292,9 @@ def selecionar_contrato(prefixo, criterio="expiracao"):
         )
 
     if not validos:
-
         return None, []
 
     principal = validos[0]
-
     return principal, validos
 
 
@@ -360,36 +303,25 @@ def selecionar_contrato(prefixo, criterio="expiracao"):
 # ================================================================
 
 def obter_preco_teorico(nome):
-
     info = mt5.symbol_info(nome)
-
     if info is None:
         return None
-
     try:
-
-        valor = getattr(
-            info,
-            "price_theoretical",
-            None
-        )
-
+        valor = getattr(info, "price_theoretical", None)
         if valor is None:
             return None
-
         valor = float(valor)
-
-        if valor <= 0:
+        
+        # BUGFIX: Genial envia -9.223372036854776e+16 (INT64_MIN) 
+        # como sentinela para "sem dado". Ignoramos valores negativos.
+        if valor <= 0 or valor > 9999999:
             return None
-
+            
         return valor
-
     except Exception as e:
-
         logger.warning(
             "[MT5] Falha lendo price_theoretical de %s: %s", nome, e
         )
-
         return None
 
 
@@ -407,80 +339,34 @@ def obter_book(nome):
     }
 
     try:
-
-        # --------------------------------------------------------
-        # Assina Market Book
-        # --------------------------------------------------------
-
         if not mt5.market_book_add(nome):
-
             return resultado
 
-        # --------------------------------------------------------
-        # Obtém Book
-        # --------------------------------------------------------
-
         book = mt5.market_book_get(nome)
-
         if not book:
-
             mt5.market_book_release(nome)
-
             return resultado
 
         resultado["disponivel"] = True
 
         for nivel in book:
-
-            tipo = getattr(
-                nivel,
-                "type",
-                None
-            )
-
-            preco = float(
-                getattr(
-                    nivel,
-                    "price",
-                    0
-                ) or 0
-            )
-
-            volume = float(
-                getattr(
-                    nivel,
-                    "volume",
-                    0
-                ) or 0
-            )
-
-            item = {
-                "preco": preco,
-                "volume": volume
-            }
-
-            # ----------------------------------------------------
-            # Tipos do Market Book
-            # ----------------------------------------------------
+            tipo = getattr(nivel, "type", None)
+            preco = float(getattr(nivel, "price", 0) or 0)
+            volume = float(getattr(nivel, "volume", 0) or 0)
+            item = {"preco": preco, "volume": volume}
 
             if tipo == mt5.BOOK_TYPE_BUY:
-
                 resultado["bids"].append(item)
-
             elif tipo == mt5.BOOK_TYPE_SELL:
-
                 resultado["asks"].append(item)
 
         resultado["quantidade_niveis"] = len(book)
-
         mt5.market_book_release(nome)
 
     except Exception as erro_book:
-
         logger.warning(
             "[MT5] Erro inesperado em obter_book(%s): %s", nome, erro_book
         )
-
         try:
             mt5.market_book_release(nome)
         except Exception as e:
@@ -498,73 +384,41 @@ def obter_book(nome):
 def coletar_ativo(nome_ativo, configuracao):
 
     prefixo = configuracao["prefixo"]
-
     criterio = configuracao.get("criterio", "expiracao")
     principal, contratos = selecionar_contrato(prefixo, criterio=criterio)
 
     if principal is None:
-
         print()
         print(f"📌 {nome_ativo}")
         print("   ❌ Nenhum contrato vigente encontrado")
-
         return {
             "ativo": nome_ativo,
             "status": "sem_contrato"
         }
 
     nome = principal["nome"]
-
-    # ------------------------------------------------------------
-    # Garantir símbolo selecionado
-    # ------------------------------------------------------------
-
     mt5.symbol_select(nome, True)
-
     tick = mt5.symbol_info_tick(nome)
 
     if tick is None:
-
         print()
         print(f"📌 {nome_ativo}")
         print(f"   Contrato: {nome}")
         print("   ❌ Não foi possível obter tick")
-
         return {
             "ativo": nome_ativo,
             "status": "sem_tick",
             "contrato": nome
         }
 
-    # ------------------------------------------------------------
-    # Preços
-    # ------------------------------------------------------------
-
-    bid = float(
-        getattr(tick, "bid", 0) or 0
-    )
-
-    ask = float(
-        getattr(tick, "ask", 0) or 0
-    )
-
-    last = float(
-        getattr(tick, "last", 0) or 0
-    )
-
-    volume = float(
-        getattr(tick, "volume", 0) or 0
-    )
-
+    bid = float(getattr(tick, "bid", 0) or 0)
+    ask = float(getattr(tick, "ask", 0) or 0)
+    last = float(getattr(tick, "last", 0) or 0)
+    volume = float(getattr(tick, "volume", 0) or 0)
+    
     spread = None
-
     if bid > 0 and ask > 0:
-
         spread = ask - bid
-
-    # ------------------------------------------------------------
-    # OHLC D1 + fechamento anterior (para pivots / WIN_FUT / WDO_FUT)
-    # ------------------------------------------------------------
 
     open_d1 = None
     high_d1 = None
@@ -579,8 +433,6 @@ def coletar_ativo(nome_ativo, configuracao):
         if info is not None:
             prev_close = float(getattr(info, "session_close", 0) or 0) or None
 
-        # copy_rates_from_pos: array ordenado do mais ANTIGO → mais RECENTE
-        # rates[-1] = barra atual (hoje) | rates[-2] = dia anterior
         rates = mt5.copy_rates_from_pos(nome, mt5.TIMEFRAME_D1, 0, 3)
         if rates is not None and len(rates) > 0:
             r_atual = rates[-1]
@@ -604,7 +456,6 @@ def coletar_ativo(nome_ativo, configuracao):
                 close_d1 = float(r_atual[4])
                 volume_d1 = float(r_atual[5]) if len(r_atual) > 5 else None
 
-            # Fechamento anterior: session_close ou close da barra D1 anterior
             if (prev_close is None or prev_close <= 0) and len(rates) >= 2:
                 r_ant = rates[-2]
                 try:
@@ -621,26 +472,11 @@ def coletar_ativo(nome_ativo, configuracao):
     except Exception as e:
         print(f"   ⚠️ OHLC D1 ({nome}): {e}")
 
-    # ------------------------------------------------------------
-    # Preço teórico
-    # ------------------------------------------------------------
-
     teorico = obter_preco_teorico(nome)
-
-    # ------------------------------------------------------------
-    # Book
-    # ------------------------------------------------------------
-
     book = obter_book(nome)
-
-    # ------------------------------------------------------------
-    # Contratos vigentes
-    # ------------------------------------------------------------
-
     contratos_saida = []
 
     for c in contratos:
-
         contratos_saida.append({
             "contrato": c["nome"],
             "expiracao": (
@@ -651,34 +487,20 @@ def coletar_ativo(nome_ativo, configuracao):
             "volume": c["volume"],
             "bid": c["bid"],
             "ask": c["ask"],
-            "last": c["last"]
+            "last": c["last"],
+            "prev_close": c.get("prev_close")  # <-- ADICIONAR ESTA LINHA
         })
 
-    # ------------------------------------------------------------
-    # Resultado
-    # ------------------------------------------------------------
-
     dados = {
-
         "ativo": nome_ativo,
-
         "descricao": configuracao["descricao"],
-
         "contrato_principal": nome,
-
         "timestamp": agora(),
-
         "bid": bid,
-
         "ask": ask,
-
         "last": last,
-
         "volume": volume,
-
         "spread": spread,
-
-        # OHLC diário (pivots / WIN_FUT / WDO_FUT)
         "open": open_d1,
         "high": high_d1,
         "low": low_d1,
@@ -687,35 +509,23 @@ def coletar_ativo(nome_ativo, configuracao):
         "prev_close": prev_close,
         "change_percent": change_percent,
         "session_close": prev_close,
-
         "preco_teorico": teorico,
-
         "vencimento": (
             principal["expiracao"].isoformat()
             if principal["expiracao"]
             else None
         ),
-
         "market_book": book,
-
         "contratos_vigentes": contratos_saida,
-
         "status": "OK"
     }
-
-    # ------------------------------------------------------------
-    # Console
-    # ------------------------------------------------------------
 
     print()
     print(f"📌 {nome_ativo}")
     print(f"   Contrato principal: {nome}")
-
     print()
     print("   Contratos vigentes:")
-
     for c in contratos_saida:
-
         print(
             f"      • {c['contrato']} | "
             f"Volume: {c['volume']}"
@@ -733,60 +543,26 @@ def coletar_ativo(nome_ativo, configuracao):
         print(f"   Prev close: {prev_close} | var: {change_percent}%")
 
     if teorico is not None:
-
-        print(
-            f"   Preço teórico: {teorico}"
-        )
-
+        print(f"   Preço teórico: {teorico}")
     else:
-
-        print(
-            "   Preço teórico: "
-            "⚠️ indisponível"
-        )
-
-    # ------------------------------------------------------------
-    # Book
-    # ------------------------------------------------------------
+        print("   Preço teórico: ⚠️ indisponível")
 
     if book["disponivel"]:
-
-        print(
-            "   Market Book: "
-            f"✅ {book['quantidade_niveis']} níveis"
-        )
-
+        print(f"   Market Book: ✅ {book['quantidade_niveis']} níveis")
     else:
-
-        print(
-            "   Market Book: "
-            "⚠️ indisponível/vazio"
-        )
+        print("   Market Book: ⚠️ indisponível/vazio")
 
     return dados
 
 
 # ================================================================
-# SALVAR JSON
-# ================================================================
-
-# ================================================================
-# ROTACAO DE HISTORICO (fix100)
+# SALVAR JSON E ROTACAO
 # ================================================================
 
 DIAS_RETENCAO_RAW = 7
 HISTORICO_ARQUIVO_DIR = os.path.join(HISTORICO_DIR, "arquivo")
 
-
 def _rotacionar_historico():
-    """
-    Mantem os ultimos DIAS_RETENCAO_RAW dias em Historico_MT5/ como arquivos brutos.
-    Arquivos mais antigos sao agrupados por mes em Historico_MT5/arquivo/YYYY-MM.zip.
-
-    - Idempotente: pode rodar multiplas vezes sem problema.
-    - Nao trava: se falhar, loga warning e segue.
-    - Nao deleta dados: tudo vai pro zip antes de ser removido.
-    """
     import zipfile
     import glob
     from datetime import timedelta
@@ -796,7 +572,6 @@ def _rotacionar_historico():
             return
 
         os.makedirs(HISTORICO_ARQUIVO_DIR, exist_ok=True)
-
         limite_dt = datetime.now() - timedelta(days=DIAS_RETENCAO_RAW)
         arquivos = glob.glob(os.path.join(HISTORICO_DIR, "MT5_v2_2_*.json"))
 
@@ -825,7 +600,6 @@ def _rotacionar_historico():
                             continue
                         zf.write(arq, nome)
 
-                # So deleta originais se o zip foi criado/atualizado com sucesso
                 for arq in lista:
                     try:
                         os.remove(arq)
@@ -844,55 +618,17 @@ def _rotacionar_historico():
 
 def salvar_json(dados):
 
-    # ------------------------------------------------------------
-    # Arquivo atual
-    # ------------------------------------------------------------
-
-    with open(
-        ARQUIVO_ATUAL,
-        "w",
-        encoding="utf-8"
-    ) as arquivo:
-
-        json.dump(
-            dados,
-            arquivo,
-            ensure_ascii=False,
-            indent=4
-        )
-
-    # ------------------------------------------------------------
-    # Histórico
-    # ------------------------------------------------------------
+    with open(ARQUIVO_ATUAL, "w", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo, ensure_ascii=False, indent=4)
 
     agora_dt = datetime.now()
+    nome_historico = f"MT5_v2_2_{agora_dt.strftime('%Y%m%d_%H%M%S_%f')}.json"
+    arquivo_historico = os.path.join(HISTORICO_DIR, nome_historico)
 
-    nome_historico = (
-        f"MT5_v2_2_"
-        f"{agora_dt.strftime('%Y%m%d_%H%M%S_%f')}.json"
-    )
+    with open(arquivo_historico, "w", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo, ensure_ascii=False, indent=4)
 
-    arquivo_historico = os.path.join(
-        HISTORICO_DIR,
-        nome_historico
-    )
-
-    with open(
-        arquivo_historico,
-        "w",
-        encoding="utf-8"
-    ) as arquivo:
-
-        json.dump(
-            dados,
-            arquivo,
-            ensure_ascii=False,
-            indent=4
-        )
-
-    # fix100: rotacao automatica (mantem N dias brutos, zipa o resto por mes)
     _rotacionar_historico()
-
     return arquivo_historico
 
 
@@ -901,12 +637,6 @@ def salvar_json(dados):
 # ================================================================
 
 def executar_coleta_mt5_v2():
-    """
-    Função principal para ser chamada pelo Coletor.py / pipeline.
-    Retorna o dicionário completo dos dados coletados ou None em caso de falha.
-    Também grava Dados_MT5_v2_2.json e o histórico.
-    Nunca deve travar o pipeline: se MT5 estiver offline, retorna None cedo.
-    """
     if not conectar_mt5():
         return {
             "versao_coletor": "2.2",
@@ -938,10 +668,7 @@ def executar_coleta_mt5_v2():
 
         for nome_ativo, configuracao in ATIVOS.items():
             print(f"\n➡️  Coletando {nome_ativo} ({configuracao['descricao']})...")
-            dados["ativos"][nome_ativo] = coletar_ativo(
-                nome_ativo,
-                configuracao
-            )
+            dados["ativos"][nome_ativo] = coletar_ativo(nome_ativo, configuracao)
 
         print()
         print("=" * 70)
@@ -976,11 +703,6 @@ def executar_coleta_mt5_v2():
 
 def main():
     executar_coleta_mt5_v2()
-
-
-# ================================================================
-# EXECUÇÃO
-# ================================================================
 
 if __name__ == "__main__":
     main()

@@ -174,6 +174,8 @@ TICKERS_TRADINGVIEW: List[str] = [
     "FX_IDC:USDMXN",
     "TVC:GOLD",
     "FX_IDC:USDBRL",
+    "TVC:US10Y",           # <-- NOVO (Juros 10 anos EUA)
+    "BMFBOVESPA:DI1F2031"  # <-- NOVO (DI Longo)
 ]
 
 # Referências explícitas (ajuste dedicado / mapeamento)
@@ -247,6 +249,9 @@ ATIVOS_MT5_B3: List[Dict[str, str]] = [
     {"ativo": "BBAS3", "ticker_coleta": "BBAS3", "id_interno": "BBAS3", "categoria": "Ações B3"},
     {"ativo": "BBDC4", "ticker_coleta": "BBDC4", "id_interno": "BBDC4", "categoria": "Ações B3"},
     {"ativo": "B3SA3", "ticker_coleta": "B3SA3", "id_interno": "B3SA3", "categoria": "Ações B3"},
+    {"ativo": "ELET3", "ticker_coleta": "ELET3", "id_interno": "ELET3", "categoria": "Ações B3"},
+    {"ativo": "WEGE3", "ticker_coleta": "WEGE3", "id_interno": "WEGE3", "categoria": "Ações B3"},
+    {"ativo": "BOVA11", "ticker_coleta": "BOVA11", "id_interno": "BOVA11", "categoria": "Ações B3"},
 ]
 
 # ------------------------------------------------------------
@@ -263,6 +268,7 @@ MAPEAMENTO_TICKERS: Dict[str, str] = {
     "WIN_PREV_CLOSE": "WIN_PREV_CLOSE",
     "BMFBOVESPA:DI1F2027": "DI1_2027",
     "BMFBOVESPA:DI1F2029": "DI1_2029",
+    "BMFBOVESPA:DI1F2031": "DI1_2031",
     "DI1_FUT": "DI1_FUT",
     "TVC:VIX": "VIX",
     "SGX:FEF1!": "IRON_ORE",

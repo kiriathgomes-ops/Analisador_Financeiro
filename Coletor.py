@@ -1,6 +1,6 @@
 # ============================================================
 # ARQUIVO: Coletor.py
-# VERSÃO: 2.9.3 (Fix change_daily no TradingView Global)
+# VERSÃO: 2.9.4 (Exportando bid/ask e volumes para o Unificado)
 # ============================================================
 
 from __future__ import annotations
@@ -58,7 +58,6 @@ def _build_session() -> requests.Session:
 
 _HTTP = _build_session()
 
-
 def capturar_last_do_mt5() -> dict:
     resultado: dict = {}
     if os.path.exists(FILE_MT5_V2):
@@ -82,14 +81,10 @@ def capturar_last_do_mt5() -> dict:
             print(f"[AVISO] Falha ao ler Dados_MT5_v2_2.json: {e}")
     return resultado
 
-
-# ------------------------------------------------------------
-# TRADINGVIEW: PRE, REGULAR E POST MARKET
-# ------------------------------------------------------------
 def _coletar_tv_adr(ticker_tv: str) -> Dict[str, Any]:
     url = (
         f"https://scanner.tradingview.com/symbol?"
-        f"symbol={ticker_tv}&fields=close,change,premarket_close,premarket_change,postmarket_close,postmarket_change"
+        f"symbol={ticker_tv}&fields=close,change,premarket_close,premarket_change,postmarket_close,postmarket_change,volume,premarket_volume"
     )
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -104,22 +99,16 @@ def _coletar_tv_adr(ticker_tv: str) -> Dict[str, Any]:
         post_change = res.get("postmarket_change")
 
         agora = datetime.now().time()
-        
         change_daily = float(change_val) if change_val is not None else 0.0
 
-        # Regra 1: Horário Regular (10:30 às 17:00 BRT) -> Usa Dados ao Vivo
         if dt_time(10, 30) <= agora <= dt_time(17, 0):
             final_close, final_change, tipo = close_val, change_val, "REGULAR"
-            
-        # Regra 2: Antes da abertura (antes das 10:30 BRT) -> Usa Pré-market
         elif agora < dt_time(10, 30):
             if pre_close is not None and float(pre_close) > 0 and pre_change is not None:
                 final_close, final_change, tipo = pre_close, pre_change, "PRE"
             else:
                 print(f"      [TV] {ticker_tv}: Pré-market indisponível. Descartando.")
                 return None
-                
-        # Regra 3: Pós-mercado (depois das 17:00 BRT) -> Usa After-market
         else:
             if post_close is not None and float(post_close) > 0 and post_change is not None:
                 final_close, final_change, tipo = post_close, post_change, "POST"
@@ -134,19 +123,16 @@ def _coletar_tv_adr(ticker_tv: str) -> Dict[str, Any]:
             print(f"      [TV] {ticker_tv}: {tipo}-market ({final_change:+.2f}% | Diário: {change_daily:+.2f}%)")
 
         return {
-            "c": float(final_close), 
-            "d": 0.0, 
-            "dp": float(final_change), 
-            "pc": 0.0, 
-            "t": 0,
+            "c": float(final_close), "d": 0.0, "dp": float(final_change), "pc": 0.0, "t": 0,
             "change_daily": round(change_daily, 2),
             "premarket_change": round(float(pre_change), 2) if pre_change is not None else None,
-            "premarket_close": float(pre_close) if pre_close is not None else None
+            "premarket_close": float(pre_close) if pre_close is not None else None,
+            "volume": float(res["volume"]) if res.get("volume") is not None else None,
+            "premarket_volume": float(res["premarket_volume"]) if res.get("premarket_volume") is not None else None
         }
     except Exception as e:
         print(f"      [TV] {ticker_tv}: erro {e}")
         return None
-
 
 def coletar_finnhub() -> List[Dict[str, Any]]:
     timestamp = datetime.now().isoformat()
@@ -162,10 +148,11 @@ def coletar_finnhub() -> List[Dict[str, Any]]:
                 "ativo": cfg["ativo"], "fonte": "TRADINGVIEW", "timestamp": timestamp, "status": "OK", 
                 "dados_reais": {
                     "close": _tv["c"], "open": None, "high": None, "low": None, 
-                    "change_percent": round(_tv["dp"], 2), "volume": None, "var_abs": 0.0, "fechamento_anterior": 0.0,
+                    "change_percent": round(_tv["dp"], 2), "volume": _tv.get("volume"), "var_abs": 0.0, "fechamento_anterior": 0.0,
                     "change_daily": _tv.get("change_daily", 0.0),
                     "premarket_change": _tv.get("premarket_change"),
-                    "premarket_close": _tv.get("premarket_close")
+                    "premarket_close": _tv.get("premarket_close"),
+                    "premarket_volume": _tv.get("premarket_volume")
                 }
             }
 
@@ -182,9 +169,7 @@ def coletar_finnhub() -> List[Dict[str, Any]]:
                     "dados_reais": {
                         "close": float(res["c"]), "open": None, "high": None, "low": None, 
                         "change_percent": dp, "volume": None, "var_abs": round(float(res.get("d", 0)), 2), "fechamento_anterior": float(res.get("pc", 0)),
-                        "change_daily": dp,
-                        "premarket_change": None,
-                        "premarket_close": None
+                        "change_daily": dp, "premarket_change": None, "premarket_close": None, "premarket_volume": None
                     }
                 }
             return {"ativo": cfg["ativo"], "fonte": "FINNHUB", "timestamp": timestamp, "status": "SEM_DADOS", "dados_reais": None}
@@ -194,10 +179,6 @@ def coletar_finnhub() -> List[Dict[str, Any]]:
     with ThreadPoolExecutor(max_workers=min(8, len(ATIVOS_FINNHUB))) as ex:
         return list(ex.map(_um, ATIVOS_FINNHUB))
 
-
-# ------------------------------------------------------------
-# AÇÕES B3 VIA MT5 (Mercado Interno)
-# ------------------------------------------------------------
 def coletar_mt5_acoes_b3(mt5_ja_inicializado: bool = False) -> List[Dict[str, Any]]:
     timestamp = datetime.now().isoformat()
     resultados: List[Dict[str, Any]] = []
@@ -220,24 +201,24 @@ def coletar_mt5_acoes_b3(mt5_ja_inicializado: bool = False) -> List[Dict[str, An
                 resultados.append({"ativo": cfg["ativo"], "fonte": "MetaTrader5", "timestamp": timestamp, "status": "SEM_DADOS", "dados_reais": None})
                 continue
             var_pct = round(((preco / prev_close) - 1) * 100, 2) if prev_close > 0 else 0.0
+            
+            # Capturando bid e ask para o leilão cruzado
+            bid_val = float(tick.bid) if tick.bid > 0 else None
+            ask_val = float(tick.ask) if tick.ask > 0 else None
+            
             resultados.append({
                 "ativo": cfg["ativo"], "fonte": "MetaTrader5", "timestamp": timestamp, "status": "OK", 
                 "dados_reais": {
                     "close": preco, "open": None, "high": None, "low": None, 
                     "change_percent": var_pct, "volume": None, "var_abs": round(preco - prev_close, 2) if prev_close > 0 else 0.0, "fechamento_anterior": prev_close,
-                    "change_daily": var_pct,
-                    "premarket_change": None,
-                    "premarket_close": None
+                    "change_daily": var_pct, "premarket_change": None, "premarket_close": None,
+                    "bid": bid_val, "ask": ask_val
                 }
             })
     finally:
         if own_init: mt5.shutdown()
     return resultados
 
-
-# ------------------------------------------------------------
-# BACEN PTAX E BRAPI (Ajuste e Fechamento Oficial B3)
-# ------------------------------------------------------------
 def _fetch_url_com_retry(url: str, ctx=None, data: bytes = None, tentativas: int = 3, timeout: int = 10, headers: dict = None) -> bytes:
     headers = headers or {"User-Agent": "Mozilla/5.0"}
     for tent in range(1, tentativas + 1):
@@ -335,11 +316,8 @@ def coletar_tradingview() -> List[dict]:
                         "dados_reais": {
                             "close": float(vals[0]), "open": float(vals[1]) if vals[1] else None, 
                             "high": float(vals[2]) if vals[2] else None, "low": float(vals[3]) if vals[3] else None, 
-                            "change_percent": var, 
-                            "volume": float(vals[5]) if len(vals) > 5 and vals[5] else None,
-                            "change_daily": var, # Para macro, o diário é o próprio fluxo
-                            "premarket_change": None,
-                            "premarket_close": None
+                            "change_percent": var, "volume": float(vals[5]) if len(vals) > 5 and vals[5] else None,
+                            "change_daily": var, "premarket_change": None, "premarket_close": None
                         }
                     })
             return resultados
@@ -347,10 +325,6 @@ def coletar_tradingview() -> List[dict]:
         logger.warning("[COLETOR] Falha em coletar_tradingview: %s", e)
         return []
 
-
-# ------------------------------------------------------------
-# ROTAÇÃO E UNIFICADO
-# ------------------------------------------------------------
 def executar_rotacao_memoria(is_ram_mode: bool = False) -> str:
     if is_ram_mode: return FILE_RAM
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Rotação de memória (12 slots)...")
@@ -367,10 +341,13 @@ def gerar_arquivo_unificado(coletas: List[dict]) -> None:
         ativo_raw, dados = item.get("ativo"), (item.get("dados_reais") or {})
         nome = MAPEAMENTO_TICKERS.get(ativo_raw, ativo_raw)
         
-        # Extrai os campos novos (se existirem)
         ch_daily = dados.get("change_daily")
         pre_ch = dados.get("premarket_change")
         pre_close = dados.get("premarket_close")
+        vol = dados.get("volume")
+        pre_vol = dados.get("premarket_volume")
+        bid = dados.get("bid")
+        ask = dados.get("ask")
 
         ativos_map[nome] = {
             "preco": float(dados.get("close") or 0.0),
@@ -378,6 +355,10 @@ def gerar_arquivo_unificado(coletas: List[dict]) -> None:
             "change_daily": float(ch_daily) if ch_daily is not None else None,
             "premarket_change": float(pre_ch) if pre_ch is not None else None,
             "premarket_close": float(pre_close) if pre_close is not None else None,
+            "premarket_volume": float(pre_vol) if pre_vol is not None else None,
+            "volume": float(vol) if vol is not None else None,
+            "bid": float(bid) if bid is not None else None,
+            "ask": float(ask) if ask is not None else None,
             "ticker_original": ativo_raw, 
             "status": item.get("status", "OK"), 
             "fonte": item.get("fonte") or "DESCONHECIDA", 
@@ -470,10 +451,64 @@ def _montar_win_wdo_mt5(coletas: List[dict]) -> bool:
             json.dump({"timestamp_congelamento": datetime.now().isoformat(), "fonte": "MT5", "ticks": atual}, f, ensure_ascii=False, indent=2)
     return montou
 
+############
+def coletar_di1_mt5() -> dict:
+    timestamp = datetime.now().isoformat()
+    if not os.path.exists(FILE_MT5_V2):
+        return None
+    try:
+        with open(FILE_MT5_V2, "r", encoding="utf-8") as f:
+            dados = json.load(f)
 
-# ------------------------------------------------------------
-# PIPELINE PRINCIPAL
-# ------------------------------------------------------------
+        di1_info = dados.get("ativos", {}).get("DI1", {})
+        contratos = di1_info.get("contratos_vigentes", [])
+
+        for c in contratos:
+            if c.get("contrato") in ("DI1F31", "DI1F2031"):
+                prev_close = float(c.get("prev_close") or 0.0)
+                last = float(c.get("last") or 0.0)
+                bid = float(c.get("bid") or 0.0)
+                ask = float(c.get("ask") or 0.0)
+
+                # Usa last se ja houve negocio; senao usa ponto medio bid/ask; se zerado, cai no TV
+                preco_efetivo = last if last > 0 else ((bid + ask) / 2.0 if (bid > 0 and ask > 0) else 0.0)
+                if preco_efetivo <= 0 or prev_close <= 0:
+                    return None
+
+                var_pct = ((preco_efetivo / prev_close) - 1.0) * 100.0
+
+                return {
+                    "ativo": "BMFBOVESPA:DI1F2031",
+                    "fonte": "MT5",
+                    "timestamp": timestamp,
+                    "status": "OK",
+                    "dados_reais": {
+                        "close": preco_efetivo,
+                        "open": None,
+                        "high": None,
+                        "low": None,
+                        "change_percent": round(var_pct, 4),
+                        "volume": None,
+                        "var_abs": 0.0,
+                        "fechamento_anterior": prev_close,
+                        "change_daily": round(var_pct, 4),
+                        "premarket_change": None,
+                        "premarket_close": None,
+                        "bid": bid if bid > 0 else None,
+                        "ask": ask if ask > 0 else None,
+                    },
+                }
+    except Exception as e:
+        logger.warning("[COLETOR] Falha ao extrair DI1F31 do MT5: %s", e)
+    return None
+
+
+
+###########
+
+
+
+
 def executar_pipeline_coleta() -> None:
     t0 = datetime.now()
     is_ram = "--ram" in sys.argv
@@ -501,6 +536,13 @@ def executar_pipeline_coleta() -> None:
         logger.warning("[COLETOR] Falha executando Coletor_MT5_v2_2.executar_coleta_mt5_v2: %s", e)
 
     coletas.extend(coletar_mt5_acoes_b3())
+    # NOVO (v2.0): Injetando DI1F31 oficial do MT5 (fallback automatico para TV se None)
+    di1_mt5 = coletar_di1_mt5()
+    if di1_mt5:
+        coletas = [x for x in coletas if x.get("ativo") != "BMFBOVESPA:DI1F2031"]
+        coletas.append(di1_mt5)
+
+
     _montar_win_wdo_mt5(coletas)
 
     with open(arquivo_destino, "w", encoding="utf-8") as f: json.dump({"metadata_coleta": {"timestamp_coleta": datetime.now().isoformat(), "total_ativos": len(coletas), "fora_do_pregao": esta_fora_do_pregao()}, "coletas": coletas}, f, ensure_ascii=False, separators=(",", ":"))
@@ -512,6 +554,6 @@ def executar_pipeline_coleta() -> None:
 
 if __name__ == "__main__":
     print("=" * 60)
-    print(" COLETOR TURBO v2.9.3 — Sessão Inteligente (Pre/Regular/Post)")
+    print(" COLETOR TURBO v2.9.4 — Sessão Inteligente (Pre/Regular/Post)")
     print("=" * 60)
     executar_pipeline_coleta()
