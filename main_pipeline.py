@@ -31,7 +31,7 @@ logging.basicConfig(
 
 # Imports dos módulos operacionais do pipeline
 import Limpar_Imagens_TradingView
-import Coletor
+# import Coletor
 import Coleta_Noticias_Calendario
 import Analise_Noticias
 import Validador
@@ -108,18 +108,18 @@ async def main_pipeline_async():
         # -------------------------------------------------------------
         # FASE 2: Coletas de Dados Em Paralelo (APIs + MT5)
         # -------------------------------------------------------------
-        logging.info("📡 Disparando coletas paralelas (APIs/MT5 + Notícias/Calendário)...")
+        logging.info("📡 Disparando coletas paralelas (Notícias/Calendário)...")
 
-        task_coletor = loop.run_in_executor(pool, run_sync_module, Coletor, "Coletor Cotações/APIs")
+        #task_coletor = loop.run_in_executor(pool, run_sync_module, Coletor, "Coletor Cotações/APIs")
         task_noticias = loop.run_in_executor(pool, run_sync_module, Coleta_Noticias_Calendario, "Coleta Notícias/Calendário")
 
-        await asyncio.gather(task_coletor, task_noticias)
+        await asyncio.gather(task_noticias)
 
         # -------------------------------------------------------------
         # FASE 3: Processamento, Sanitização, Motor SMC e Tendências
         # -------------------------------------------------------------
         await loop.run_in_executor(pool, run_sync_module, Analise_Noticias, "Análise Quantitativa de Notícias")
-        await loop.run_in_executor(pool, run_sync_module, Validador, "Validador de Dados (33 Ativos)")
+        await loop.run_in_executor(pool, run_sync_module, Validador, "Validador de Dados (38 Ativos)")
 
         # Roda o SMC AQUI para gerar a POC/VWAP antes das calculadoras
         await loop.run_in_executor(pool, run_sync_module, Rodar_SMC_Regras, "Motor SMC & ICT Regras (POC / VWAP)")
