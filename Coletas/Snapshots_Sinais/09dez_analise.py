@@ -1024,4 +1024,4 @@ Traceback (most recent call last):
   File "e:\ProjetosPython\Analisador_Financeiro\winfut_engine.py", line 417, in <module>
     time.sleep(0.5)
     ~~~~~~~~~~^^^^^
-KeyboardInterrupt
+KeyboardInterrupt 
