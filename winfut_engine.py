@@ -335,9 +335,6 @@ def executar_ciclo():
     hora_fmt = agora.strftime("%H:%M:%S")
     print(f"[{hora_fmt}] [{modo_calc}] [SMC:{modo_smc}] WIN: {win_atual:.0f} | Justo: {win_justo:.0f} | Spread: {spread:+.0f} pts | DI: {var_di_bps:+.1f} bps | WDO: {var_wdo_pct:+.2f}%")
 
-    hora_fmt = agora.strftime("%H:%M:%S")
-    print(f"[{hora_fmt}] [{modo_calc}] [SMC:{modo_smc}] WIN: {win_atual:.0f} | Justo: {win_justo:.0f} | Spread: {spread:+.0f} pts | DI: {var_di_bps:+.1f} bps | WDO: {var_wdo_pct:+.2f}%")
-
     # COLE AQUI O BLOCO DO CSV:
     novo_csv = not os.path.exists(ARQUIVO_HIST_SPREAD)
     with open(ARQUIVO_HIST_SPREAD, "a", encoding="utf-8") as f_csv:
@@ -359,6 +356,9 @@ def executar_ciclo():
         except Exception:
             pass
     #############
+   
+    GATILHO_SPREAD_PTS = 160.0 if agora_time >= dt_time(10, 0) else 250.0
+    ZONA_MORTA_PTS = 40.0 if agora_time >= dt_time(10, 0) else 60.0
 
     if abs(spread) <= ZONA_MORTA_PTS:
         estado_motor["sinal_ativo"] = None
@@ -368,6 +368,7 @@ def executar_ciclo():
         return
 
     direcao_atual = None
+
     if spread <= -GATILHO_SPREAD_PTS:
         direcao_atual = "COMPRA_WIN"
     elif spread >= GATILHO_SPREAD_PTS:
@@ -385,6 +386,7 @@ def executar_ciclo():
     if estado_motor["direcao_pendente"] != direcao_atual:
         estado_motor["direcao_pendente"] = direcao_atual
         estado_motor["inicio_gatilho"] = agora_ts
+        print(f"[{hora_fmt}] ⏳ GATILHO ARMADO ({direcao_atual}) | Aguardando confirmação no próximo ciclo...")
         return
 
     if (agora_ts - estado_motor["inicio_gatilho"]) < TEMPO_HISTERESE_SEG:
