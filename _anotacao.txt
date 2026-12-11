@@ -87,3 +87,10 @@ Se aparecer Laranja (ALERTA MÁXIMO): O Dólar e os Juros abriram e a compra foi
 Se aparecer 🚨 SINAL CONFIRMADO: O motor achou uma oportunidade real.
 
 Quando o mercado abrir (por volta das 10h30 ou 11h45), basta abrir a pasta Coletas, copiar os arquivos Sinais_Log.jsonl e os snapshot_...json da pasta Snapshots_Sinais e mandar para ela.
+
+
+
+
+• Blindar a concorrência de arquivos (escrita atômica no Validador.py + remover a chamada redundante do Validador no main_pipeline.py já que o Coletor.py já o executa)
+• Integrar o Coletor_MT5_v2_2.py no Agendador.py (para subir e vigiar automaticamente junto com o pipeline)
+• Corrigir os mapeamentos (TVC:US10Y -> US10Y, bid/ask/preco_teorico no WIN_FUT/WDO_FUT e pós-mercado dos ADRs)
