@@ -16,7 +16,7 @@ ARQUIVO_SMC = COLETAS_DIR / "AnaliseGraficaSMC_MTF.json"
 GATILHO_SPREAD_PTS = 250.0
 ZONA_MORTA_PTS = 60.0
 
-st.set_page_config(page_title="Quant Terminal - Motor WINFUT v2.4", layout="wide")
+st.set_page_config(page_title="Quant Terminal - Motor WINFUT v2.5", layout="wide")
 
 st.markdown(
     """
@@ -115,11 +115,18 @@ def calcular_ibov_adr_brl(ativos, var_wdo, var_di_bps, agora_time):
     c_dom = (((1 + v_ewz) * (1 + var_wdo)) - 1) if ok_e else ((0.50 * sp500) - (0.00055 * var_di_bps))
     return (0.30 * c_comm) + (0.25 * c_bancos) + (0.45 * c_dom)
 
+def blue_chips_fora_do_leilao(ativos):
+    acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "ELET3", "B3SA3"]
+    abertas = sum(
+        1 for tk in acoes_cesta
+        if (obter_ativo(ativos, tk).get("bid") or 0.0) > 0
+        and (obter_ativo(ativos, tk).get("ask") or 0.0) > (obter_ativo(ativos, tk).get("bid") or 0.0)
+    )
+    return abertas >= 7
 
 def calcular_ibov_b3_real(ativos):
-    bova = obter_ativo(ativos, "BOVA11")
-    if bova.get("preco") and bova.get("variacao_pct") is not None:
-        return float(bova["variacao_pct"]) / 100.0, True, "BOVA11 (Ao Vivo)"
+    if not blue_chips_fora_do_leilao(ativos):
+        return 0.0, False, "Fallback ADR (Leilão B3)"
 
     pesos_b3 = {
         "VALE3": 0.220, "PETR4": 0.200, "ITUB4": 0.160, "BBDC4": 0.090,
@@ -128,17 +135,17 @@ def calcular_ibov_b3_real(ativos):
     soma, peso_val = 0.0, 0.0
     for tk, p in pesos_b3.items():
         it = obter_ativo(ativos, tk)
-        if it.get("preco") and it.get("preco") > 0 and it.get("variacao_pct") is not None:
+        bid = float(it.get("bid") or 0.0)
+        ask = float(it.get("ask") or 0.0)
+        if it.get("preco") and it.get("preco") > 0 and it.get("variacao_pct") is not None and bid > 0 and ask > bid:
             soma += (float(it["variacao_pct"]) / 100.0) * p
             peso_val += p
     if peso_val >= 0.70:
         return soma / peso_val, True, "Carteira 8 Blue Chips"
     return 0.0, False, "Fallback ADR"
 
-
 def arredondar_tick_win(valor: float) -> int:
     return int(round(valor / 5.0) * 5)
-
 
 def barra_termometro_spread(spread: float, gatilho: float = 250.0, zona_morta: float = 60.0):
     clamped = max(-600.0, min(600.0, spread))
@@ -334,14 +341,16 @@ def render_painel_ao_vivo():
     nq1 = obter_ativo(ativos, "NASDAQ_FUT").get("variacao_pct") or 0.0
     vix = obter_ativo(ativos, "VIX").get("variacao_pct") or 0.0
     dxy = obter_ativo(ativos, "DXY").get("variacao_pct") or 0.0
-    us10y = obter_ativo(ativos, "TVC:US10Y").get("variacao_pct") or 0.0
+    us10y_obj = obter_ativo(ativos, "US10Y") or obter_ativo(ativos, "TVC:US10Y")
+    us10y = us10y_obj.get("variacao_pct") or 0.0
 
+    spread_anomalo = abs(spread) > 1200.0
     estresse_local = (var_wdo_pct > 0.60 and var_di_bps >= 12.0 and dxy <= 0.0 and us10y <= 0.0)
     risk_off = (es1 < -1.0 or nq1 < -1.2 or vix > 8.0)
     risk_on = (es1 > 1.0 and nq1 > 1.2 and vix < -6.0)
 
     if spread <= -gatilho_ativo:
-        bloqueado = estresse_local or risk_off
+        bloqueado = estresse_local or risk_off or spread_anomalo
         entrada_lim = arredondar_tick_win(win_atual - 15)
         dist_alvo = abs(spread)
         alvo_parcial = arredondar_tick_win(entrada_lim + (dist_alvo * 0.55))
@@ -365,7 +374,7 @@ def render_painel_ao_vivo():
             unsafe_allow_html=True,
         )
     elif spread >= gatilho_ativo:
-        bloqueado = risk_on
+        bloqueado = risk_on or spread_anomalo
         entrada_lim = arredondar_tick_win(win_atual + 15)
         dist_alvo = abs(spread)
         alvo_parcial = arredondar_tick_win(entrada_lim - (dist_alvo * 0.55))
@@ -454,44 +463,49 @@ def render_painel_ao_vivo():
 
 @st.fragment(run_every=15)
 def render_historico_sinais():
-    if not ARQUIVO_LOG.exists():
-        st.info("ℹ️ Nenhum evento registrado em `Coletas/Sinais_Log.jsonl` ainda.")
+    dir_logs = COLETAS_DIR / "Sinais_Log"
+    arquivos_jsonl = sorted(dir_logs.glob("*.jsonl")) if dir_logs.exists() else []
+    if ARQUIVO_LOG.exists():
+        arquivos_jsonl.insert(0, ARQUIVO_LOG)
+
+    if not arquivos_jsonl:
+        st.info("ℹ️ Nenhum evento registrado em `Coletas/Sinais_Log/` ainda.")
         return
 
     registros = []
     mapa_log_por_hora = {}
     try:
-        with open(ARQUIVO_LOG, "r", encoding="utf-8") as f:
-            for linha in f:
-                linha = linha.strip()
-                if not linha:
-                    continue
-                item = json.loads(linha)
-                ts_raw = str(item.get("timestamp_evento") or item.get("timestamp") or "")
-                motivo_limpo = str(item.get("motivo") or item.get("detalhe") or "")
-                motivo_limpo = motivo_limpo.replace("\x1b[91m", "").replace("\x1b[0m", "").strip()
+        for arq_log in arquivos_jsonl:
+            with open(arq_log, "r", encoding="utf-8") as f:
+                for linha in f:
+                    linha = linha.strip()
+                    if not linha:
+                        continue
+                    item = json.loads(linha)
+                    ts_raw = str(item.get("timestamp_evento") or item.get("timestamp") or "")
+                    motivo_limpo = str(item.get("motivo") or item.get("detalhe") or "")
+                    motivo_limpo = motivo_limpo.replace("\x1b[91m", "").replace("\x1b[0m", "").strip()
 
-                reg = {
-                    "Horário": ts_raw,
-                    "Evento": item.get("tipo") or item.get("status") or "SINAL",
-                    "Direção": item.get("direcao") or item.get("sinal", ""),
-                    "WIN": item.get("win_atual"),
-                    "Justo": item.get("win_justo"),
-                    "Spread (pts)": item.get("spread_pts") if item.get("spread_pts") is not None else item.get("spread"),
-                    "Motivo / Filtro": motivo_limpo,
-                }
-                registros.append(reg)
+                    reg = {
+                        "Horário": ts_raw,
+                        "Evento": item.get("tipo") or item.get("status") or "SINAL",
+                        "Direção": item.get("direcao") or item.get("sinal", ""),
+                        "WIN": item.get("win_atual"),
+                        "Justo": item.get("win_justo"),
+                        "Spread (pts)": item.get("spread_pts") if item.get("spread_pts") is not None else item.get("spread"),
+                        "Motivo / Filtro": motivo_limpo,
+                    }
+                    registros.append(reg)
 
-                arq_snap_log = item.get("arquivo_snapshot")
-                if arq_snap_log:
-                    mapa_log_por_hora[arq_snap_log] = reg
-                chave_ts = ts_raw[:19].replace("-", "").replace(":", "").replace("T", "_").replace(" ", "_")
-                if len(chave_ts) == 15:
-                    mapa_log_por_hora[chave_ts] = reg
+                    arq_snap_log = item.get("arquivo_snapshot")
+                    if arq_snap_log:
+                        mapa_log_por_hora[arq_snap_log] = reg
+                    chave_ts = ts_raw[:19].replace("-", "").replace(":", "").replace("T", "_").replace(" ", "_")
+                    if len(chave_ts) == 15:
+                        mapa_log_por_hora[chave_ts] = reg
     except Exception as e:
         st.error(f"Erro ao ler log de sinais: {e}")
         return
-
     if registros:
         df_logs = pd.DataFrame(registros).iloc[::-1].head(30)
         st.dataframe(df_logs, use_container_width=True, hide_index=True)
@@ -504,20 +518,22 @@ def render_historico_sinais():
         st.info("ℹ️ Pasta `Coletas/Snapshots_Sinais/` ainda não possui arquivos.")
         return
 
-    arquivos_snap = sorted(dir_snaps.glob("snapshot_*.json"), reverse=True)
+    arquivos_snap = sorted(dir_snaps.rglob("snapshot_*.json"), key=lambda p: p.name, reverse=True)
     if not arquivos_snap:
         st.info("ℹ️ Nenhum snapshot gravado até o momento.")
         return
 
-    opcoes_snap = {arq.name: arq for arq in arquivos_snap[:50]}
+    opcoes_snap = {f"{arq.parent.name}/{arq.name}": arq for arq in arquivos_snap[:50]}
     selecionado = st.selectbox(
-        "Selecione um Snapshot para ver a fotografia exata dos 37 ativos no momento do evento:",
+        "Selecione um Snapshot para ver a fotografia exata dos 38 ativos no momento do evento:",
         options=list(opcoes_snap.keys()),
     )
 
     if selecionado:
         try:
-            with open(opcoes_snap[selecionado], "r", encoding="utf-8") as f:
+            arq_escolhido = opcoes_snap[selecionado]
+            nome_arquivo = arq_escolhido.name
+            with open(arq_escolhido, "r", encoding="utf-8") as f:
                 conteudo = json.load(f)
 
             evento = conteudo.get("evento") or {}
@@ -530,13 +546,13 @@ def render_historico_sinais():
             justo_ev = evento.get("win_justo")
             spread_ev = evento.get("spread_pts") if evento.get("spread_pts") is not None else evento.get("spread")
 
-            reg_log = mapa_log_por_hora.get(selecionado, {})
-            partes = selecionado.replace(".json", "").split("_")
+            reg_log = mapa_log_por_hora.get(nome_arquivo, {})
+            partes = nome_arquivo.replace(".json", "").split("_")
             if not reg_log and len(partes) >= 3:
                 reg_log = mapa_log_por_hora.get(f"{partes[1]}_{partes[2]}", {})
 
-            tipo_ev = tipo_ev or reg_log.get("Evento") or ("BLOQUEADO" if "BLOQUEADO" in selecionado else (partes[3] if len(partes) > 3 else "-"))
-            dir_ev = dir_ev or reg_log.get("Direção") or ("COMPRA_WIN" if "COMPRA" in selecionado else ("VENDA_WIN" if "VENDA" in selecionado else "-"))
+            tipo_ev = tipo_ev or reg_log.get("Evento") or ("BLOQUEADO" if "BLOQUEADO" in nome_arquivo else (partes[3] if len(partes) > 3 else "-"))
+            dir_ev = dir_ev or reg_log.get("Direção") or ("COMPRA_WIN" if "COMPRA" in nome_arquivo else ("VENDA_WIN" if "VENDA" in nome_arquivo else "-"))
             if win_ev is None:
                 win_ev = reg_log.get("WIN") or ativos_snap.get("WIN_FUT", {}).get("preco")
             if justo_ev is None:
@@ -580,46 +596,25 @@ def render_historico_sinais():
             st.error(f"Erro ao abrir snapshot: {e}")
 
 
-
 def render_conceitos_dicas():
-    st.markdown("### 🧠 Como o Motor WINFUT v2.4 Funciona")
-    st.markdown(
-        """
-        <div class="tip-card">
-            <b>1. Arbitragem de Paridade (08h55 às 09h59 — Modo <code>[ADR-PRE]</code>):</b><br>
-            Antes da abertura das ações na B3 (10h00), o motor calcula o preço justo do Ibovespa usando os ADRs brasileiros negociados em Nova York
-            (<code>VALE</code>, <code>PBR</code>, <code>ITUB</code>, <code>BBD</code> e <code>EWZ</code>), convertendo a variação em dólar para reais através da paridade cambial
-            <code>((1 + Var_USD) × (1 + Var_WDO)) - 1</code>. Se o volume do pre-market for baixo, aciona automaticamente os fallbacks de Minério, Petróleo, DI31 e S&P500.
-        </div>
-        <div class="tip-card">
-            <b>2. Mercado à Vista em Tempo Real (10h00 às 17h55 — Modo <code>[B3-REAL]</code>):</b><br>
-            A partir das 10h00, o motor comuta automaticamente para o <b>BOVA11 ao vivo via MT5</b> (com fallback para a carteira ponderada das 8 maiores Blue Chips),
-            eliminando o delay de 15 minutos das cotações gratuitas da NYSE e refletindo as ~85 ações da B3 em tempo real.
-        </div>
-        <div class="tip-card">
-            <b>3. Validador de Rompimentos (Setup 10h00 — Confluência BOVA11 + DI31 + WDO + SP500):</b><br>
-            Cruza os 4 motores institucionais em tempo real para validar rompimentos técnicos:<br>
-            • <b>4/4 ou 3/4 a favor:</b> 🟢 <b>FLUXO ALINHADO PARA COMPRA</b> (ou 🔴 <b>FLUXO ALINHADO PARA VENDA</b>) — rompimento técnico com respaldo institucional completo.<br>
-            • <b>2/4 (Misto):</b> 🟡 <b>FLUXO DIVIDIDO / CAUTELA</b> — exigir volume alto ou parcial curta no rompimento.
-        </div>
-        <div class="tip-card">
-            <b>4. Integração SMC (Modo Observador vs Filtro Ativo):</b><br>
-            Lê os Order Blocks, Fair Value Gaps e Liquidez (BSL/SSL) do gráfico de 5 minutos e o alinhamento M15/M5/M1. Em <b>Modo Observador</b> registra as zonas no log;
-            em <b>Filtro Ativo</b> bloqueia compras contra OB de Venda ou tendência MTF alinhada em baixa (e vice-versa).
-        </div>
-        <div class="tip-card">
-            <b>5. Gestão de Risco & Dicas de Execução na Mesa:</b><br>
-            • <b>Ordem Limite:</b> Posicione a entrada 10 a 20 pts atrás do último negócio (Bid na Compra / Ask na Venda) para evitar slippage.<br>
-            • <b>Alvo Parcial:</b> Realize 50% a 60% do lote ao capturar metade do spread e proteja o restante no zero a zero (<i>breakeven</i>).<br>
-            • <b>Alvo Final & Stop:</b> Convergência na Zona Morta (±60 pts) ou Stop Técnico de 250 pts / Stop Time de 15–20 minutos.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.markdown("### 🧠 Como o Motor WINFUT v2.5 Funciona")
+    dicas = [
+        ("1. Arbitragem de Paridade (08h55 às 09h59 — Modo <code>[ADR-PRE]</code>):",
+         "Antes da abertura das ações na B3 (10h00), o motor calcula o preço justo do Ibovespa usando os ADRs brasileiros negociados em Nova York (<code>VALE</code>, <code>PBR</code>, <code>ITUB</code>, <code>BBD</code> e <code>EWZ</code>), convertendo a variação em dólar para reais através da paridade cambial <code>((1 + Var_USD) × (1 + Var_WDO)) - 1</code>. Se o volume do pre-market for baixo, aciona automaticamente os fallbacks de Minério, Petróleo, DI31 e S&P500."),
+        ("2. Mercado à Vista em Tempo Real (10h00 às 17h55 — Modo <code>[B3-REAL]</code>):",
+         "A partir das 10h00, assim que pelo menos 7 das 8 maiores Blue Chips saem do leilão de abertura (book descruzado), o motor comuta automaticamente para a carteira ponderada das 8 Blue Chips ao vivo via MT5."),
+        ("3. Validador de Rompimentos (Setup 10h00 — Confluência BOVA11 + DI31 + WDO + SP500):",
+         "Cruza os 4 motores institucionais em tempo real para validar rompimentos técnicos:<br>• <b>4/4 ou 3/4 a favor:</b> 🟢 <b>FLUXO ALINHADO PARA COMPRA</b> (ou 🔴 <b>FLUXO ALINHADO PARA VENDA</b>) — rompimento técnico com respaldo institucional completo.<br>• <b>2/4 (Misto):</b> 🟡 <b>FLUXO DIVIDIDO / CAUTELA</b> — exigir volume alto ou parcial curta no rompimento."),
+        ("4. Integração SMC (Modo Observador vs Filtro Ativo):",
+         "Lê os Order Blocks, Fair Value Gaps e Liquidez (BSL/SSL) do gráfico de 5 minutos e o alinhamento M15/M5/M1. Em <b>Modo Observador</b> registra as zonas no log (bloqueando apenas contra tendência MTF <code>ALINHADO_FORTE</code>); em <b>Filtro Ativo</b> bloqueia compras contra OB de Venda ou tendência MTF alinhada em baixa (e vice-versa)."),
+        ("5. Gestão de Risco & Dicas de Execução na Mesa:",
+         "• <b>Ordem Limite:</b> Posicione a entrada 10 a 20 pts atrás do último negócio (Bid na Compra / Ask na Venda) para evitar slippage.<br>• <b>Alvo Parcial:</b> Realize 50% a 60% do lote ao capturar metade do spread e proteja o restante no zero a zero (<i>breakeven</i>).<br>• <b>Alvo Final & Stop:</b> Convergência na Zona Morta (±60 pts) ou Stop Técnico de 250 pts / Stop Time de 15–20 minutos."),
+    ]
+    for tit, corpo in dicas:
+        st.markdown(f'<div class="tip-card"><b>{tit}</b><br>{corpo}</div>', unsafe_allow_html=True)
 
-
-st.markdown("<h2 style='color:#00d4ff;'>🎯 Motor Operacional WINFUT v2.4</h2>", unsafe_allow_html=True)
-st.caption("Arbitragem Estatística · Paridade ADR/BOVA11 · Curva DI31 · Circuit-Breakers · SMC Observador/Filtro")
+st.markdown("<h2 style='color:#00d4ff;'>🎯 Motor Operacional WINFUT v2.5</h2>", unsafe_allow_html=True)
+st.caption("Arbitragem Estatística · Paridade ADR/Blue Chips · Curva DI31 · Circuit-Breakers · SMC Observador/Filtro")
 
 aba_monitor, aba_logs, aba_guia = st.tabs([
     "⚡ Painel Ao Vivo (Realtime)",

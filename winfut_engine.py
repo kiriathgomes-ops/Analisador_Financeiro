@@ -4,17 +4,29 @@ import time
 from datetime import datetime, time as dt_time
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ARQUIVO_DADOS = os.path.join(BASE_DIR, "Coletas", "DadosAtivosUnificados.json")
-ARQUIVO_LOG = os.path.join(BASE_DIR, "Coletas", "Sinais_Log.jsonl")
-DIR_SNAPSHOTS = os.path.join(BASE_DIR, "Coletas", "Snapshots_Sinais")
-ARQUIVO_CONFIG_MOTOR = os.path.join(BASE_DIR, "Coletas", "config_motor.json")
-ARQUIVO_SMC_MTF = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_MTF.json")
-ARQUIVO_SMC_M5 = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_Regras.json")
-ARQUIVO_SMC_M1 = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_Regras_M1.json")
-ARQUIVO_STATUS_LEILAO = os.path.join(BASE_DIR, "Coletas", "status_leilao_win.json")
-ARQUIVO_HIST_SPREAD = os.path.join(BASE_DIR, "Coletas", "spread_historico.csv")
+DIR_COLETAS = os.path.join(BASE_DIR, "Coletas")
+ARQUIVO_DADOS = os.path.join(DIR_COLETAS, "DadosAtivosUnificados.json")
+ARQUIVO_CONFIG_MOTOR = os.path.join(DIR_COLETAS, "config_motor.json")
+ARQUIVO_SMC_MTF = os.path.join(DIR_COLETAS, "AnaliseGraficaSMC_MTF.json")
+ARQUIVO_SMC_M5 = os.path.join(DIR_COLETAS, "AnaliseGraficaSMC_Regras.json")
+ARQUIVO_SMC_M1 = os.path.join(DIR_COLETAS, "AnaliseGraficaSMC_Regras_M1.json")
+ARQUIVO_STATUS_LEILAO = os.path.join(DIR_COLETAS, "status_leilao_win.json")
 
-os.makedirs(DIR_SNAPSHOTS, exist_ok=True)
+def obter_caminhos_dia():
+    data_str = datetime.now().strftime("%Y-%m-%d")
+
+    dir_snapshots_dia = os.path.join(DIR_COLETAS, "Snapshots_Sinais", data_str)
+    os.makedirs(dir_snapshots_dia, exist_ok=True)
+
+    dir_spread = os.path.join(DIR_COLETAS, "spread_historico")
+    os.makedirs(dir_spread, exist_ok=True)
+    arq_hist_spread = os.path.join(dir_spread, f"{data_str}.csv")
+
+    dir_logs = os.path.join(DIR_COLETAS, "Sinais_Log")
+    os.makedirs(dir_logs, exist_ok=True)
+    arq_log_dia = os.path.join(dir_logs, f"{data_str}.jsonl")
+
+    return dir_snapshots_dia, arq_hist_spread, arq_log_dia
 
 GATILHO_SPREAD_PTS = 250.0
 ZONA_MORTA_PTS = 60.0
@@ -29,7 +41,6 @@ estado_motor = {
     "ultimo_alerta_bloqueio": None
 }
 
-
 def carregar_dados():
     if not os.path.exists(ARQUIVO_DADOS):
         return None
@@ -39,7 +50,6 @@ def carregar_dados():
     except Exception:
         return None
 
-
 def ler_modo_smc():
     if not os.path.exists(ARQUIVO_CONFIG_MOTOR):
         return "OBSERVADOR"
@@ -48,7 +58,6 @@ def ler_modo_smc():
             return json.load(f).get("modo_smc", "OBSERVADOR")
     except Exception:
         return "OBSERVADOR"
-
 
 def analisar_zonas_smc(win_atual: float):
     res = {"disponivel": False, "zona_ativa": "Nenhuma", "bloqueio_compra": None, "bloqueio_venda": None}
@@ -107,7 +116,6 @@ def analisar_zonas_smc(win_atual: float):
 def obter_ativo(ativos_dict, chave):
     return ativos_dict.get(chave, {}) or {}
 
-
 def obter_var_adr(ativo_dict, min_vol_pre, agora_time):
     em_janela_pre = dt_time(6, 0) <= agora_time <= dt_time(11, 29)
     pre_chg = ativo_dict.get("premarket_change")
@@ -121,7 +129,6 @@ def obter_var_adr(ativo_dict, min_vol_pre, agora_time):
         return float(var_reg) / 100.0, not em_janela_pre
 
     return 0.0, False
-
 
 def calcular_di_bps(ativos):
     di_ativo = obter_ativo(ativos, "DI1_2031")
@@ -142,7 +149,6 @@ def calcular_di_bps(ativos):
             return (taxa_atual - taxa_anterior) * 100.0
 
     return 0.0
-
 
 def calcular_ibov_adr_brl(ativos, var_wdo, var_di_bps, agora_time):
     sp500 = (obter_ativo(ativos, "SP500_FUT").get("variacao_pct") or 0.0) / 100.0
@@ -176,7 +182,6 @@ def calcular_ibov_adr_brl(ativos, var_wdo, var_di_bps, agora_time):
 
     return (0.30 * cesta_commodities) + (0.25 * cesta_bancos) + (0.45 * cesta_domesticas)
 
-
 def blue_chips_fora_do_leilao(ativos):
     acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "ELET3", "B3SA3"]
     abertas = 0
@@ -187,7 +192,6 @@ def blue_chips_fora_do_leilao(ativos):
         if bid > 0 and ask > 0 and ask > bid:
             abertas += 1
     return abertas >= 7
-
 
 def calcular_ibov_b3_real(ativos):
     if not blue_chips_fora_do_leilao(ativos):
@@ -216,9 +220,7 @@ def calcular_ibov_b3_real(ativos):
 
     return 0.0, False
 
-
 def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atual=0.0, spread=0.0):
-    # Trava 1: Spread anômalo (> 1200 pts indica distorção de paridade/leilão)
     if abs(spread) > 1200.0:
         return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1200 pts)"
 
@@ -246,7 +248,6 @@ def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atu
         veredito_mtf = str(smc_z.get("veredito_mtf") or "").upper()
         dir_dom = str(smc_z.get("direcao_dominante") or "").upper()
 
-        # Trava 2: Bloqueio estrito contra tendência MTF forte (mesmo em modo OBSERVADOR)
         if direcao == "COMPRA_WIN" and "ALINHADO_FORTE" in veredito_mtf and dir_dom == "BAIXA":
             return "BLOQUEADO_SMC_MTF", "Compra bloqueada contra SMC MTF ALINHADO_FORTE BAIXA"
         if direcao == "VENDA_WIN" and "ALINHADO_FORTE" in veredito_mtf and dir_dom == "ALTA":
@@ -276,17 +277,18 @@ def registrar_evento(tipo_evento, direcao, win_atual, win_justo, spread, motivo,
         "smc": smc_info
     }
 
-    with open(ARQUIVO_LOG, "a", encoding="utf-8") as f:
+    dir_snapshots_dia, _, arq_log_dia = obter_caminhos_dia()
+
+    with open(arq_log_dia, "a", encoding="utf-8") as f:
         f.write(json.dumps(registro, ensure_ascii=False) + "\n")
 
     nome_snap = f"snapshot_{ts_arquivo}_{tipo_evento}_{direcao}.json"
-    caminho_snap = os.path.join(DIR_SNAPSHOTS, nome_snap)
+    caminho_snap = os.path.join(dir_snapshots_dia, nome_snap)
     with open(caminho_snap, "w", encoding="utf-8") as f:
         json.dump({
             "evento": registro,
             "dados_mercado": dados_completos
         }, f, indent=2, ensure_ascii=False)
-
 
 def obter_referencia_ajuste(ativos, chave_ajuste, chave_fechamento, chave_futuro):
     val = obter_ativo(ativos, chave_ajuste).get("preco")
@@ -301,7 +303,6 @@ def obter_referencia_ajuste(ativos, chave_ajuste, chave_fechamento, chave_futuro
                 val = float(fut["preco"]) / (1.0 + var_rel)
 
     return float(val) if val is not None else None
-
 
 def executar_ciclo():
     if not os.path.exists(ARQUIVO_DADOS):
@@ -356,7 +357,6 @@ def executar_ciclo():
 
     hora_fmt = agora.strftime("%H:%M:%S")
 
-    # Trava de liquidez: ignora ciclos se o spread do book (Ask - Bid) estiver > 25 pts
     win_obj = obter_ativo(ativos, "WIN_FUT")
     bid_win, ask_win = win_obj.get("bid"), win_obj.get("ask")
     if bid_win and ask_win and (float(ask_win) - float(bid_win)) > 25.0:
@@ -365,8 +365,9 @@ def executar_ciclo():
 
     print(f"[{hora_fmt}] [{modo_calc}] [SMC:{modo_smc}] WIN: {win_atual:.0f} | Justo: {win_justo:.0f} | Spread: {spread:+.0f} pts | DI: {var_di_bps:+.1f} bps | WDO: {var_wdo_pct:+.2f}%")
 
-    novo_csv = not os.path.exists(ARQUIVO_HIST_SPREAD)
-    with open(ARQUIVO_HIST_SPREAD, "a", encoding="utf-8") as f_csv:
+    _, arq_hist_spread, _ = obter_caminhos_dia()
+    novo_csv = not os.path.exists(arq_hist_spread)
+    with open(arq_hist_spread, "a", encoding="utf-8") as f_csv:
         if novo_csv:
             f_csv.write("timestamp;modo;win_atual;win_justo;spread_pts;di_bps;wdo_pct\n")
         f_csv.write(f"{agora.strftime('%Y-%m-%d %H:%M:%S')};{modo_calc};{win_atual:.0f};{win_justo:.1f};{spread:+.1f};{var_di_bps:+.1f};{var_wdo_pct:+.2f}\n")
@@ -441,7 +442,6 @@ def executar_ciclo():
     print(f"[{hora_fmt}] SINAL DISPARADO -> {direcao_atual} | WIN: {win_atual:.1f} vs Justo: {win_justo:.2f} (Spread: {spread:+.0f} pts) | {motivo_cb}")
     registrar_evento("DISPARADO", direcao_atual, win_atual, win_justo, spread, motivo_cb, dados)
 
-
 if __name__ == "__main__":
     print("Motor WINFUT v2.5 (8 Ações Leilão + Spread <= 1200 + Trava MTF) Iniciado...")
     while True:
@@ -450,4 +450,3 @@ if __name__ == "__main__":
         except Exception as e:
             print(f"[ERRO] Ciclo interrompido: {e}")
         time.sleep(0.5)
-        
