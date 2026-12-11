@@ -14,6 +14,8 @@ Coletas/cache/
 Coletas/coleta_preco_teorico_historico/
 Coletas/snapshot_*
 Coletas/Snapshots_Sinais/
+Coletas/Sinais_Log/
+Coletas/spread_historico/
 Coletas/ArquivosApp.py
 Coletas/App_Completo.txt
 
