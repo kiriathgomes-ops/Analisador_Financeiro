@@ -221,129 +221,109 @@ st.markdown("---")
 # ==============================================================================
 # 4. GRÁFICOS (TABS + FRAGMENTS)
 # ==============================================================================
-st.markdown("## 📊 Visão Gráfica Multi-Timeframe")
-st.caption("Gráficos separados por abas para facilitar a leitura. Os níveis (OBs/FVGs) são limitados aos 4 mais recentes para não poluir o preço.")
+st.markdown('## 📊 Visão Gráfica Multi-Timeframe')
+st.caption('Arraste o gráfico ou os números da direita para mover verticalmente; use o scroll do mouse para zoom e duplo clique para resetar.')
 
-def render_grafico_candles(dados, qtd_visivel, timeframe_min, tf_label, limitar_niveis=True):
-    vies = dados.get("bias_direcional", "LATERAL")
-    confianca = dados.get("confianca_visual", 0)
-    preco_atual = dados.get("preco_atual", 0.0)
-    
+def render_grafico_candles(dados, qtd_visivel, timeframe_min, tf_label, altura_px=680, focar_candles=True, limitar_niveis=True):
+    vies = dados.get('bias_direcional', 'LATERAL')
+    preco_atual = dados.get('preco_atual', 0.0)
     _qtd_fetch = max(200, qtd_visivel + 20)
-    candles, simbolo_ok = carregar_candles_mt5("WIN$", timeframe_min, _qtd_fetch)
-    
+    candles, simbolo_ok = carregar_candles_mt5('WIN$', timeframe_min, _qtd_fetch)
     if not candles:
-        st.warning(f"⚠️ Sem candles do MT5 ({simbolo_ok}).")
+        st.warning(f'⚠️ Sem candles do MT5 ({simbolo_ok}).')
         return go.Figure()
-
-    for c in candles: c["_dt"] = _parse_dt(c.get("time"))
-    if qtd_visivel < len(candles):
-        candles = candles[-qtd_visivel:]
-        
-    x_min = candles[0]["_dt"]
-    x_max = candles[-1]["_dt"]
-
+    for c in candles: c['_dt'] = _parse_dt(c.get('time'))
+    if qtd_visivel < len(candles): candles = candles[-qtd_visivel:]
+    x_min, x_max = candles[0]['_dt'], candles[-1]['_dt']
     fig = go.Figure()
 
-    # 1. ORDER BLOCKS (Filtrados)
-    obs = dados.get("order_blocks", [])
-    if limitar_niveis:
-        obs = sorted(obs, key=lambda x: x.get("time", ""), reverse=True)[:4] # Pega os 4 mais recentes
-        
+    obs = dados.get('order_blocks', [])
+    if limitar_niveis: obs = sorted(obs, key=lambda x: x.get('time', ''), reverse=True)[:4]
     for ob in obs:
-        low, high = ob.get("low"), ob.get("high")
+        low, high = ob.get('low'), ob.get('high')
         if low is None or high is None: continue
-        tipo = ob.get("tipo")
-        cor_fill = "rgba(0, 255, 136, 0.10)" if tipo == "COMPRA" else "rgba(255, 107, 107, 0.10)"
-        cor_borda = "#00ff88" if tipo == "COMPRA" else "#ff6b6b"
-        
-        # Plotar como bloco a partir da data de criação
-        dt_ob = _parse_dt(ob.get("time"))
+        tipo = ob.get('tipo')
+        cor_fill = 'rgba(0, 255, 136, 0.10)' if tipo == 'COMPRA' else 'rgba(255, 107, 107, 0.10)'
+        cor_borda = '#00ff88' if tipo == 'COMPRA' else '#ff6b6b'
+        dt_ob = _parse_dt(ob.get('time'))
         x0_ob = dt_ob if dt_ob > x_min else x_min
-        
-        fig.add_shape(type="rect", x0=x0_ob, x1=x_max, y0=low, y1=high,
-                      fillcolor=cor_fill, line=dict(color=cor_borda, width=1, dash="dot"), layer="below")
-        fig.add_annotation(x=x0_ob, y=high, text=f"OB {tipo}", showarrow=False, 
-                           font=dict(color=cor_borda, size=10), xanchor="left", yanchor="bottom")
+        fig.add_shape(type='rect', x0=x0_ob, x1=x_max, y0=low, y1=high, fillcolor=cor_fill, line=dict(color=cor_borda, width=1, dash='dot'), layer='below')
+        fig.add_annotation(x=x0_ob, y=high, text=f'OB {tipo}', showarrow=False, font=dict(color=cor_borda, size=10), xanchor='left', yanchor='bottom')
 
-    # 2. FVGs (Filtrados)
-    fvgs = dados.get("fair_value_gaps", [])
-    fvgs_abertos = [f for f in fvgs if not f.get("preenchido")]
-    if limitar_niveis:
-        fvgs_abertos = sorted(fvgs_abertos, key=lambda x: x.get("time", ""), reverse=True)[:4]
-        
+    fvgs_abertos = [f for f in dados.get('fair_value_gaps', []) if not f.get('preenchido')]
+    if limitar_niveis: fvgs_abertos = sorted(fvgs_abertos, key=lambda x: x.get('time', ''), reverse=True)[:4]
     for fvg in fvgs_abertos:
-        sup, inf = fvg.get("superior"), fvg.get("inferior")
+        sup, inf = fvg.get('superior'), fvg.get('inferior')
         if sup is None or inf is None: continue
-        tipo = fvg.get("tipo")
-        cor = "rgba(0, 212, 255, 0.10)" if tipo == "COMPRA" else "rgba(255, 165, 0, 0.10)"
-        cor_borda = "#00d4ff" if tipo == "COMPRA" else "#ffa500"
-        
-        dt_fvg = _parse_dt(fvg.get("time"))
+        tipo = fvg.get('tipo')
+        cor = 'rgba(0, 212, 255, 0.10)' if tipo == 'COMPRA' else 'rgba(255, 165, 0, 0.10)'
+        cor_borda = '#00d4ff' if tipo == 'COMPRA' else '#ffa500'
+        dt_fvg = _parse_dt(fvg.get('time'))
         x0_fvg = dt_fvg if dt_fvg > x_min else x_min
-        
-        fig.add_shape(type="rect", x0=x0_fvg, x1=x_max, y0=inf, y1=sup,
-                      fillcolor=cor, line=dict(color=cor_borda, width=1, dash="dashdot"), layer="below")
-        fig.add_annotation(x=x0_fvg, y=sup, text=f"FVG", showarrow=False, 
-                           font=dict(color=cor_borda, size=9), xanchor="left", yanchor="bottom")
+        fig.add_shape(type='rect', x0=x0_fvg, x1=x_max, y0=inf, y1=sup, fillcolor=cor, line=dict(color=cor_borda, width=1, dash='dashdot'), layer='below')
+        fig.add_annotation(x=x0_fvg, y=sup, text='FVG', showarrow=False, font=dict(color=cor_borda, size=9), xanchor='left', yanchor='bottom')
 
-    # 3. CANDLES
-    x_vals = [c["_dt"] for c in candles]
+    x_vals = [c['_dt'] for c in candles]
     fig.add_trace(go.Candlestick(
-        x=x_vals, open=[c["open"] for c in candles], high=[c["high"] for c in candles],
-        low=[c["low"] for c in candles], close=[c["close"] for c in candles], name=f"WIN {tf_label}",
-        increasing=dict(line=dict(color="#00ff88", width=1), fillcolor="#00ff88"),
-        decreasing=dict(line=dict(color="#ff6b6b", width=1), fillcolor="#ff6b6b"),
+        x=x_vals, open=[c['open'] for c in candles], high=[c['high'] for c in candles],
+        low=[c['low'] for c in candles], close=[c['close'] for c in candles], name=f'WIN {tf_label}',
+        increasing=dict(line=dict(color='#00ff88', width=1), fillcolor='#00ff88'),
+        decreasing=dict(line=dict(color='#ff6b6b', width=1), fillcolor='#ff6b6b'),
     ))
+    ni = dados.get('niveis_institucionais', {})
+    if ni.get('poc_ontem'): fig.add_hline(y=ni['poc_ontem'], line=dict(color='#a855f7', width=1.5, dash='dot'), annotation_text='POC')
+    if ni.get('vwap_ontem'): fig.add_hline(y=ni['vwap_ontem'], line=dict(color='#9ca3af', width=1.5, dash='dot'), annotation_text='VWAP')
+    liq = dados.get('liquidez', {})
+    for p in liq.get('bsl', [])[:2]: fig.add_hline(y=p, line=dict(color='#00bfff', width=1, dash='dot'), opacity=0.7, annotation_text='BSL', annotation_position='top left')
+    for p in liq.get('ssl', [])[:2]: fig.add_hline(y=p, line=dict(color='#ff6b6b', width=1, dash='dot'), opacity=0.7, annotation_text='SSL', annotation_position='bottom left')
+    if preco_atual > 0: fig.add_hline(y=preco_atual, line=dict(color='white', width=1), annotation_text='Atual')
 
-    # 4. NÍVEIS INSTITUCIONAIS E LIQUIDEZ (Linhas)
-    ni = dados.get("niveis_institucionais", {})
-    if ni.get("poc_ontem"): fig.add_hline(y=ni["poc_ontem"], line=dict(color="#a855f7", width=1.5, dash="dot"), annotation_text="POC")
-    if ni.get("vwap_ontem"): fig.add_hline(y=ni["vwap_ontem"], line=dict(color="#9ca3af", width=1.5, dash="dot"), annotation_text="VWAP")
-    
-    liq = dados.get("liquidez", {})
-    for p in liq.get("bsl", [])[:2]: fig.add_hline(y=p, line=dict(color="#00bfff", width=1, dash="dot"), opacity=0.7, annotation_text="BSL", annotation_position="top left")
-    for p in liq.get("ssl", [])[:2]: fig.add_hline(y=p, line=dict(color="#ff6b6b", width=1, dash="dot"), opacity=0.7, annotation_text="SSL", annotation_position="bottom left")
+    yaxis_cfg = dict(title='Pontos (WIN)', showgrid=True, gridcolor='#1f2937', side='right', fixedrange=False)
+    if focar_candles and candles:
+        y_min_c = min(float(c['low']) for c in candles)
+        y_max_c = max(float(c['high']) for c in candles)
+        pad = max(100.0, (y_max_c - y_min_c) * 0.15)
+        yaxis_cfg['range'] = [y_min_c - pad, y_max_c + pad]
+        yaxis_cfg['autorange'] = False
+    else:
+        yaxis_cfg['autorange'] = True
 
-    if preco_atual > 0: fig.add_hline(y=preco_atual, line=dict(color="white", width=1), annotation_text=f"Atual")
-
+    cor_vies = '#00ff88' if vies == 'ALTA' else ('#ff6b6b' if vies == 'BAIXA' else '#ccc')
     fig.update_layout(
-        title=dict(text=f"<b>WIN {tf_label}</b> · Viés: <span style='color:{'#00ff88' if vies == 'ALTA' else '#ff6b6b' if vies == 'BAIXA' else '#ccc'}'>{vies}</span>", font=dict(size=14)),
-        height=550, template="plotly_dark", paper_bgcolor="#0e1117", plot_bgcolor="#0e1117",
-        xaxis=dict(showgrid=True, gridcolor="#1f2937", rangeslider=dict(visible=False), type="date"),
-        yaxis=dict(title="Pontos (WIN)", showgrid=True, gridcolor="#1f2937", autorange=True, side="right"),
-        margin=dict(l=20, r=80, t=40, b=20), hovermode="x unified", showlegend=False
+        title=dict(text=f"<b>WIN {tf_label}</b> · Viés: <span style='color:{cor_vies}'>{vies}</span>", font=dict(size=14)),
+        height=altura_px, template='plotly_dark', paper_bgcolor='#0e1117', plot_bgcolor='#0e1117',
+        dragmode='pan',
+        xaxis=dict(showgrid=True, gridcolor='#1f2937', rangeslider=dict(visible=False), type='date', fixedrange=False),
+        yaxis=yaxis_cfg,
+        margin=dict(l=20, r=80, t=40, b=20), hovermode='x unified', showlegend=False
     )
     fig.update_xaxes(rangeslider_visible=False, rangebreaks=RANGEBREAKS_B3)
     return fig
 
-# --- Definição das Abas e Fragmentos ---
+def _render_aba_tf(tf_min: int, tf_nome: str):
+    c1, c2, c3 = st.columns([1.2, 1.2, 1.6])
+    with c1: q = st.selectbox(f'Candles {tf_nome}:', OPCOES_CANDLES[tf_min], index=1, key=f'q_{tf_nome.lower()}')
+    with c2: alt = st.selectbox(f'Altura {tf_nome} (px):', [550, 680, 820, 980], index=1, key=f'alt_{tf_nome.lower()}')
+    with c3:
+        st.markdown('<div style="height:28px"></div>', unsafe_allow_html=True)
+        focar = st.checkbox('🎯 Focar amplitude dos candles', value=True, key=f'foc_{tf_nome.lower()}')
+    fig = render_grafico_candles(carregar_json_defensivo(str(ARQUIVOS_TF[tf_min])), q, tf_min, tf_nome, altura_px=alt, focar_candles=focar)
+    st.plotly_chart(fig, use_container_width=True, config={'displayModeBar': 'hover', 'scrollZoom': True})
+
 @st.fragment(run_every=REFRESH_SEG_POR_TF[1])
-def _grafico_m1():
-    q = st.selectbox("Candles M1:", OPCOES_CANDLES[1], index=1, key="q_m1")
-    fig = render_grafico_candles(carregar_json_defensivo(str(ARQUIVOS_TF[1])), q, 1, "M1")
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+def _grafico_m1(): _render_aba_tf(1, 'M1')
 
 @st.fragment(run_every=REFRESH_SEG_POR_TF[5])
-def _grafico_m5():
-    q = st.selectbox("Candles M5:", OPCOES_CANDLES[5], index=1, key="q_m5")
-    fig = render_grafico_candles(carregar_json_defensivo(str(ARQUIVOS_TF[5])), q, 5, "M5")
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+def _grafico_m5(): _render_aba_tf(5, 'M5')
 
 @st.fragment(run_every=REFRESH_SEG_POR_TF[15])
-def _grafico_m15():
-    q = st.selectbox("Candles M15:", OPCOES_CANDLES[15], index=1, key="q_m15")
-    fig = render_grafico_candles(carregar_json_defensivo(str(ARQUIVOS_TF[15])), q, 15, "M15")
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+def _grafico_m15(): _render_aba_tf(15, 'M15')
 
-# Renderiza as Abas
-aba_m1, aba_m5, aba_m15 = st.tabs(["🕯️ Gráfico M1 (Micro)", "📊 Gráfico M5 (Médio)", "📈 Gráfico M15 (Macro)"])
-
+aba_m1, aba_m5, aba_m15 = st.tabs(['🕯️ Gráfico M1 (Micro)', '📊 Gráfico M5 (Médio)', '📈 Gráfico M15 (Macro)'])
 with aba_m1: _grafico_m1()
 with aba_m5: _grafico_m5()
 with aba_m15: _grafico_m15()
-
-st.markdown("---")
+st.markdown('---')
 
 # ==============================================================================
 # 5. ESTRUTURAS DETALHADAS (FRAGMENT)
@@ -360,8 +340,12 @@ def _obter_preco_win_tempo_real(fallback_smc: float) -> tuple[float, str]:
 
 @st.fragment(run_every=10)
 def _bloco_estruturas():
-    st.markdown('### 🏢 Detalhamento de Estruturas (Base M5)')
-    dados_smc = carregar_json_defensivo(str(ARQUIVOS_TF[5]))
+    c_tit, c_tf = st.columns([2.5, 1.5])
+    with c_tf:
+        tf_est = st.radio('Base Timeframe:', [1, 5, 15], index=1, format_func=lambda x: f'M{x}', horizontal=True, key='tf_detalhe_estruturas')
+    with c_tit:
+        st.markdown(f'### 🏢 Detalhamento de Estruturas (Base M{tf_est})')
+    dados_smc = carregar_json_defensivo(str(ARQUIVOS_TF[tf_est]))
     preco_smc = float(dados_smc.get('preco_atual') or 0.0)
     preco_atual, fonte_preco = _obter_preco_win_tempo_real(preco_smc)
 
