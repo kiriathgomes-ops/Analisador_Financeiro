@@ -41,6 +41,8 @@ import v2_gravar_sessao_win
 import v2_rodar_decisao_completa
 import MapearTendencia15Min
 import analisar_rompimento_10h
+import ferramentas.auditar_ativos_b3 as auditar_ativos_b3
+
 
 def salvar_pipeline_log(payload: dict):
     try:
@@ -185,6 +187,12 @@ async def main_pipeline_async():
                 pool, run_sync_module, v2_gravar_sessao_win, "Gravação Histórica da Sessão", 7, etapas_executadas
             )
             await asyncio.gather(task_relatorio, task_sessao)
+            await loop.run_in_executor(
+                pool, run_sync_module, auditar_ativos_b3, "Auditoria Liquidez B3", 7, etapas_executadas
+            )
+
+
+
 
         total_time = round(time.perf_counter() - pipeline_start, 2)
         ts_fim = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
