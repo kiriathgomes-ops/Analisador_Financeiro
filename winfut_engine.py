@@ -14,9 +14,6 @@ ARQUIVO_SMC_M1 = os.path.join(BASE_DIR, "Coletas", "AnaliseGraficaSMC_Regras_M1.
 ARQUIVO_STATUS_LEILAO = os.path.join(BASE_DIR, "Coletas", "status_leilao_win.json")
 ARQUIVO_HIST_SPREAD = os.path.join(BASE_DIR, "Coletas", "spread_historico.csv")
 
-
-
-
 os.makedirs(DIR_SNAPSHOTS, exist_ok=True)
 
 GATILHO_SPREAD_PTS = 250.0
@@ -26,6 +23,7 @@ TEMPO_HISTERESE_SEG = 5.0
 estado_motor = {
     "ultimo_mtime_dados": None,
     "sinal_ativo": None,
+    "ts_sinal_ativo": None,
     "inicio_gatilho": None,
     "direcao_pendente": None,
     "ultimo_alerta_bloqueio": None
@@ -102,11 +100,10 @@ def analisar_zonas_smc(win_atual: float):
         res["bias_m5"] = bias_m5
         res["bias_m1"] = bias_m1
         res["veredito_mtf"] = veredito
+        res["direcao_dominante"] = dir_dom
         return res
     except Exception:
         return res
-
-
 def obter_ativo(ativos_dict, chave):
     return ativos_dict.get(chave, {}) or {}
 
@@ -180,10 +177,21 @@ def calcular_ibov_adr_brl(ativos, var_wdo, var_di_bps, agora_time):
     return (0.30 * cesta_commodities) + (0.25 * cesta_bancos) + (0.45 * cesta_domesticas)
 
 
+def blue_chips_fora_do_leilao(ativos):
+    acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "ELET3", "B3SA3"]
+    abertas = 0
+    for tk in acoes_cesta:
+        st = obter_ativo(ativos, tk)
+        bid = float(st.get("bid") or 0.0)
+        ask = float(st.get("ask") or 0.0)
+        if bid > 0 and ask > 0 and ask > bid:
+            abertas += 1
+    return abertas >= 7
+
+
 def calcular_ibov_b3_real(ativos):
-    ibov_vista = obter_ativo(ativos, "BOVA11")
-    if ibov_vista.get("preco") and ibov_vista.get("variacao_pct") is not None:
-        return float(ibov_vista["variacao_pct"]) / 100.0, True
+    if not blue_chips_fora_do_leilao(ativos):
+        return 0.0, False
 
     pesos_b3 = {
         "VALE3": 0.220, "PETR4": 0.200, "ITUB4": 0.160, "BBDC4": 0.090,
@@ -197,7 +205,9 @@ def calcular_ibov_b3_real(ativos):
         item = obter_ativo(ativos, ticker)
         var_pct = item.get("variacao_pct")
         preco = item.get("preco")
-        if preco is not None and preco > 0 and var_pct is not None:
+        bid = float(item.get("bid") or 0.0)
+        ask = float(item.get("ask") or 0.0)
+        if preco is not None and preco > 0 and var_pct is not None and bid > 0 and ask > bid:
             soma_ponderada += (float(var_pct) / 100.0) * peso
             peso_valido += peso
 
@@ -207,12 +217,17 @@ def calcular_ibov_b3_real(ativos):
     return 0.0, False
 
 
-def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atual=0.0):
+def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atual=0.0, spread=0.0):
+    # Trava 1: Spread anômalo (> 1200 pts indica distorção de paridade/leilão)
+    if abs(spread) > 1200.0:
+        return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1200 pts)"
+
     es1 = obter_ativo(ativos, "SP500_FUT").get("variacao_pct") or 0.0
     nq1 = obter_ativo(ativos, "NASDAQ_FUT").get("variacao_pct") or 0.0
     vix = obter_ativo(ativos, "VIX").get("variacao_pct") or 0.0
     dxy = obter_ativo(ativos, "DXY").get("variacao_pct") or 0.0
-    us10y = obter_ativo(ativos, "TVC:US10Y").get("variacao_pct") or 0.0
+    us10y_obj = obter_ativo(ativos, "US10Y") or obter_ativo(ativos, "TVC:US10Y")
+    us10y = us10y_obj.get("variacao_pct") or 0.0
 
     if direcao == "COMPRA_WIN":
         if var_wdo_pct > 0.60 and var_di_bps >= 12.0 and dxy <= 0.0 and us10y <= 0.0:
@@ -227,16 +242,24 @@ def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atu
 
     modo_smc = ler_modo_smc()
     smc_z = analisar_zonas_smc(win_atual)
-    if smc_z.get("disponivel") and modo_smc == "FILTRO":
-        if direcao == "COMPRA_WIN" and smc_z.get("bloqueio_compra"):
-            return "BLOQUEADO_SMC", smc_z["bloqueio_compra"]
-        if direcao == "VENDA_WIN" and smc_z.get("bloqueio_venda"):
-            return "BLOQUEADO_SMC", smc_z["bloqueio_venda"]
+    if smc_z.get("disponivel"):
+        veredito_mtf = str(smc_z.get("veredito_mtf") or "").upper()
+        dir_dom = str(smc_z.get("direcao_dominante") or "").upper()
+
+        # Trava 2: Bloqueio estrito contra tendência MTF forte (mesmo em modo OBSERVADOR)
+        if direcao == "COMPRA_WIN" and "ALINHADO_FORTE" in veredito_mtf and dir_dom == "BAIXA":
+            return "BLOQUEADO_SMC_MTF", "Compra bloqueada contra SMC MTF ALINHADO_FORTE BAIXA"
+        if direcao == "VENDA_WIN" and "ALINHADO_FORTE" in veredito_mtf and dir_dom == "ALTA":
+            return "BLOQUEADO_SMC_MTF", "Venda bloqueada contra SMC MTF ALINHADO_FORTE ALTA"
+
+        if modo_smc == "FILTRO":
+            if direcao == "COMPRA_WIN" and smc_z.get("bloqueio_compra"):
+                return "BLOQUEADO_SMC", smc_z["bloqueio_compra"]
+            if direcao == "VENDA_WIN" and smc_z.get("bloqueio_venda"):
+                return "BLOQUEADO_SMC", smc_z["bloqueio_venda"]
 
     sufixo_smc = f" | SMC [{modo_smc}]: {smc_z.get('zona_ativa')}" if smc_z.get("disponivel") else ""
     return "LIBERADO", f"Condições macro e locais alinhadas{sufixo_smc}"
-
-
 def registrar_evento(tipo_evento, direcao, win_atual, win_justo, spread, motivo, dados_completos):
     agora_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     ts_arquivo = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -263,7 +286,6 @@ def registrar_evento(tipo_evento, direcao, win_atual, win_justo, spread, motivo,
             "evento": registro,
             "dados_mercado": dados_completos
         }, f, indent=2, ensure_ascii=False)
-
 
 
 def obter_referencia_ajuste(ativos, chave_ajuste, chave_fechamento, chave_futuro):
@@ -333,18 +355,22 @@ def executar_ciclo():
     modo_smc = ler_modo_smc()
 
     hora_fmt = agora.strftime("%H:%M:%S")
+
+    # Trava de liquidez: ignora ciclos se o spread do book (Ask - Bid) estiver > 25 pts
+    win_obj = obter_ativo(ativos, "WIN_FUT")
+    bid_win, ask_win = win_obj.get("bid"), win_obj.get("ask")
+    if bid_win and ask_win and (float(ask_win) - float(bid_win)) > 25.0:
+        print(f"[{hora_fmt}] ⚠️ BOOK ABERTO ({float(ask_win) - float(bid_win):.0f} pts) — Aguardando liquidez...")
+        return
+
     print(f"[{hora_fmt}] [{modo_calc}] [SMC:{modo_smc}] WIN: {win_atual:.0f} | Justo: {win_justo:.0f} | Spread: {spread:+.0f} pts | DI: {var_di_bps:+.1f} bps | WDO: {var_wdo_pct:+.2f}%")
 
-    # COLE AQUI O BLOCO DO CSV:
     novo_csv = not os.path.exists(ARQUIVO_HIST_SPREAD)
     with open(ARQUIVO_HIST_SPREAD, "a", encoding="utf-8") as f_csv:
         if novo_csv:
             f_csv.write("timestamp;modo;win_atual;win_justo;spread_pts;di_bps;wdo_pct\n")
         f_csv.write(f"{agora.strftime('%Y-%m-%d %H:%M:%S')};{modo_calc};{win_atual:.0f};{win_justo:.1f};{spread:+.1f};{var_di_bps:+.1f};{var_wdo_pct:+.2f}\n")
-    
 
-
-    #############
     if os.path.exists(ARQUIVO_STATUS_LEILAO):
         try:
             with open(ARQUIVO_STATUS_LEILAO, "r", encoding="utf-8") as f:
@@ -355,13 +381,21 @@ def executar_ciclo():
                 return
         except Exception:
             pass
-    #############
-   
+
     GATILHO_SPREAD_PTS = 160.0 if agora_time >= dt_time(10, 0) else 250.0
     ZONA_MORTA_PTS = 40.0 if agora_time >= dt_time(10, 0) else 60.0
 
+    if estado_motor["sinal_ativo"] and estado_motor["ts_sinal_ativo"]:
+        if (time.time() - estado_motor["ts_sinal_ativo"]) >= 900:
+            print(f"[{hora_fmt}] 🔄 REARME AUTOMÁTICO — 15 min decorridos desde {estado_motor['sinal_ativo']}")
+            estado_motor["sinal_ativo"] = None
+            estado_motor["ts_sinal_ativo"] = None
+            estado_motor["inicio_gatilho"] = None
+            estado_motor["direcao_pendente"] = None
+
     if abs(spread) <= ZONA_MORTA_PTS:
         estado_motor["sinal_ativo"] = None
+        estado_motor["ts_sinal_ativo"] = None
         estado_motor["inicio_gatilho"] = None
         estado_motor["direcao_pendente"] = None
         estado_motor["ultimo_alerta_bloqueio"] = None
@@ -392,7 +426,7 @@ def executar_ciclo():
     if (agora_ts - estado_motor["inicio_gatilho"]) < TEMPO_HISTERESE_SEG:
         return
 
-    status_cb, motivo_cb = verificar_circuit_breakers(direcao_atual, ativos, var_wdo_pct, var_di_bps, win_atual)
+    status_cb, motivo_cb = verificar_circuit_breakers(direcao_atual, ativos, var_wdo_pct, var_di_bps, win_atual, spread=spread)
 
     if status_cb != "LIBERADO":
         chave_bloq = f"{status_cb}_{direcao_atual}"
@@ -403,17 +437,17 @@ def executar_ciclo():
         return
 
     estado_motor["sinal_ativo"] = direcao_atual
+    estado_motor["ts_sinal_ativo"] = time.time()
     print(f"[{hora_fmt}] SINAL DISPARADO -> {direcao_atual} | WIN: {win_atual:.1f} vs Justo: {win_justo:.2f} (Spread: {spread:+.0f} pts) | {motivo_cb}")
     registrar_evento("DISPARADO", direcao_atual, win_atual, win_justo, spread, motivo_cb, dados)
 
 
 if __name__ == "__main__":
-    print("Motor WINFUT v2.4 (BOVA11 + DI31 + Circuit-Breakers + SMC Observador/Filtro) Iniciado...")
+    print("Motor WINFUT v2.5 (8 Ações Leilão + Spread <= 1200 + Trava MTF) Iniciado...")
     while True:
         try:
             executar_ciclo()
         except Exception as e:
             print(f"[ERRO] Ciclo interrompido: {e}")
         time.sleep(0.5)
-
-
+        

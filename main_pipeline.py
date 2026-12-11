@@ -119,7 +119,11 @@ async def main_pipeline_async():
         # FASE 3: Processamento, Sanitização, Motor SMC e Tendências
         # -------------------------------------------------------------
         await loop.run_in_executor(pool, run_sync_module, Analise_Noticias, "Análise Quantitativa de Notícias")
-        await loop.run_in_executor(pool, run_sync_module, Validador, "Validador de Dados (38 Ativos)")
+
+         # O Coletor.py já atualiza Dados_Validados.json a cada 10s. Roda aqui só se não existir:
+        if not os.path.exists(os.path.join("Coletas", "Dados_Validados.json")):
+            await loop.run_in_executor(pool, run_sync_module, Validador, "Validador de Dados (Fallback)")
+          ##  await loop.run_in_executor(pool, run_sync_module, Validador, "Validador de Dados (38 Ativos)")
 
         # Roda o SMC AQUI para gerar a POC/VWAP antes das calculadoras
         await loop.run_in_executor(pool, run_sync_module, Rodar_SMC_Regras, "Motor SMC & ICT Regras (POC / VWAP)")

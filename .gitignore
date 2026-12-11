@@ -1,7 +1,9 @@
 # =================================================================
-# 1. DADOS DE COLETA (Gerados dinamicamente pelo pipeline - Pesados)
+# 1. DADOS DE COLETA E LOGS EM TEMPO REAL (Gerados pelo pipeline)
 # =================================================================
 Coletas/*.json
+Coletas/*.jsonl
+Coletas/*.tmp
 Coletas/*.md
 Coletas/*.png
 Coletas/*.jpg
@@ -11,26 +13,30 @@ Coletas/Historico*/
 Coletas/cache/
 Coletas/coleta_preco_teorico_historico/
 Coletas/snapshot_*
+Coletas/Snapshots_Sinais/
 Coletas/ArquivosApp.py
 Coletas/App_Completo.txt
-Coletas/config_regiao.json
+
+# Exceções de configuração dentro de Coletas/ que DEVEM ser versionadas
 !Coletas/config_regiao.json
+!Coletas/config_motor.json
 
 # =================================================================
 # 2. SEGREDOS E CREDENCIAIS (Jamais versionar)
 # =================================================================
 .env
 *.env
+!.env.example
 .streamlit/secrets.toml
 
 # =================================================================
-# 3. SCRIPTS TEMPORÁRIOS DE TESTE E DEBUG (Criados nesta sessão)
+# 3. SCRIPTS TEMPORÁRIOS DE TESTE E DEBUG
 # =================================================================
 /teste_*.py
 /_teste_*.py
-/_test_*.py      # <-- NOVO: Pega os _test_premarket, _test_pepita_rr, etc.
-/_trilha_*.py    # <-- NOVO: Pega o _trilha_c_v2.py
-temp_*.py        # <-- NOVO: Pega o temp_calcular_rr, temp_winrate, etc.
+/_test_*.py
+/_trilha_*.py
+temp_*.py
 tmp_*.py
 /_debug_*.py
 ferramentas/_debug_*.py
@@ -51,11 +57,16 @@ _legado/
 ferramentas/fixes/backups/
 
 # =================================================================
-# 5. CACHES PYTHON E SISTEMA
+# 5. CACHES PYTHON, TEMPORÁRIOS E SISTEMA
 # =================================================================
 __pycache__/
 *.py[cod]
 *$py.class
+*.tmp
+*.bak
+*.log
+*.db
+*.sqlite3
 .venv/
 venv/
 .pytest_cache/
@@ -64,7 +75,6 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
-*.log
 
 # =================================================================
 # 6. LIXO LOCAL, NOTAS E DUMPS

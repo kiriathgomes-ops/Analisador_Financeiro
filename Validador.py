@@ -1,13 +1,14 @@
 # ============================================================
 # ARQUIVO: Validador.py
-# DATA: 30/07/2026 | Atualizado 29/10/2026
+# DATA: 30/07/2026 | Atualizado 09/12/2026 (Escrita Atômica + Book)
 # MOTIVO: Fase 3 - Validação, sanitização e padronização dos
-#         33 ativos (com WIN e WDO Ajustes separados).
+#         38 ativos (com WIN e WDO Ajustes separados).
 # ============================================================
 
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 
 from config import (
@@ -56,7 +57,6 @@ def validar_item(item: dict):
 
     nome_padronizado = MAPEAMENTO_TICKERS.get(ativo_raw, ativo_raw)
 
-    # INCLUINDO OS NOVOS CAMPOS AQUI
     dados_sanitizados = {
         "ativo_id": nome_padronizado,
         "ticker_original": ativo_raw,
@@ -69,20 +69,16 @@ def validar_item(item: dict):
         "low": _to_float_safe(dados.get("low")),
         "change_percent": _to_float_safe(dados.get("change_percent")),
         "volume": _to_float_safe(dados.get("volume")),
-        
-        # NOVOS CAMPOS (Pré e Diário)
         "change_daily": _to_float_safe(dados.get("change_daily")),
         "premarket_change": _to_float_safe(dados.get("premarket_change")),
         "premarket_close": _to_float_safe(dados.get("premarket_close")),
     }
 
-    for chave_extra in ("var_abs", "fechamento_real", "preco_medio"):
+    for chave_extra in ("var_abs", "fechamento_real", "preco_medio", "bid", "ask", "preco_teorico"):
         if chave_extra in dados and dados[chave_extra] is not None:
             dados_sanitizados[chave_extra] = _to_float_safe(dados[chave_extra])
 
     return True, "Aprovado", dados_sanitizados
-
-
 # ------------------------------------------------------------
 # ORQUESTRAÇÃO
 # ------------------------------------------------------------
@@ -129,8 +125,10 @@ def executar_validacao() -> bool:
         "relatorio_rejeicoes": rejeitados,
     }
 
-    with open(FILE_OUTPUT, "w", encoding="utf-8") as f:
+    tmp_output = f"{FILE_OUTPUT}.tmp"
+    with open(tmp_output, "w", encoding="utf-8") as f:
         json.dump(saida, f, indent=2, ensure_ascii=False)
+    os.replace(tmp_output, FILE_OUTPUT)
 
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Validação concluída!")
     print(f"Aprovados: {len(aprovados)}/{len(itens)} | Arquivo gerado: {FILE_OUTPUT.name}\n")
@@ -142,6 +140,6 @@ def executar_validacao() -> bool:
 # ------------------------------------------------------------
 if __name__ == "__main__":
     print("=" * 60)
-    print(" FASE 3: ENGINE DE VALIDAÇÃO E SANITIZAÇÃO DE DADOS (37 ATIVOS)")
+    print(" FASE 3: ENGINE DE VALIDAÇÃO E SANITIZAÇÃO DE DADOS (38 ATIVOS)")
     print("=" * 60)
     executar_validacao()
