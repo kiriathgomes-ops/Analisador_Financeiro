@@ -344,7 +344,8 @@ def render_painel_ao_vivo():
     us10y_obj = obter_ativo(ativos, "US10Y") or obter_ativo(ativos, "TVC:US10Y")
     us10y = us10y_obj.get("variacao_pct") or 0.0
 
-    spread_anomalo = abs(spread) > 1200.0
+    #spread_anomalo = abs(spread) > 1200.0
+    spread_anomalo = abs(spread) > 1600.0
     estresse_local = (var_wdo_pct > 0.60 and var_di_bps >= 12.0 and dxy <= 0.0 and us10y <= 0.0)
     risk_off = (es1 < -1.0 or nq1 < -1.2 or vix > 8.0)
     risk_on = (es1 > 1.0 and nq1 > 1.2 and vix < -6.0)

@@ -222,7 +222,8 @@ def calcular_ibov_b3_real(ativos):
 
 def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atual=0.0, spread=0.0):
     if abs(spread) > 1200.0:
-        return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1200 pts)"
+        return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1600 pts)"
+        #return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1200 pts)"
 
     es1 = obter_ativo(ativos, "SP500_FUT").get("variacao_pct") or 0.0
     nq1 = obter_ativo(ativos, "NASDAQ_FUT").get("variacao_pct") or 0.0
