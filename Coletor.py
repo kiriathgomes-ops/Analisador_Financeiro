@@ -462,19 +462,34 @@ def coletar_tradingview() -> List[dict]:
         logger.warning("[COLETOR] Falha em coletar_tradingview: %s", e)
         return []
 
+INTERVALO_ROTACAO_SEGUNDOS = 120  # Rotaciona a fila ROM-1..ROM-11 a cada 2 minutos
 
 def executar_rotacao_memoria(is_ram_mode: bool = False) -> str:
     if is_ram_mode:
         return FILE_RAM
-    print(f"[{datetime.now().strftime('%H:%M:%S')}] Rotação de memória (12 slots)...")
-    for i in range(len(ARQUIVOS_ROM) - 1, 0, -1):
-        origem, destino = ARQUIVOS_ROM[i - 1], ARQUIVOS_ROM[i]
-        if os.path.exists(origem):
-            try:
-                os.replace(origem, destino)
-            except OSError:
-                shutil.copy2(origem, destino)
-    return ARQUIVOS_ROM[0]
+
+    alvo_rom_0 = ARQUIVOS_ROM[0]
+    alvo_rom_1 = ARQUIVOS_ROM[1]
+
+    # Verifica a idade do ROM-1 (ou ROM-0 na primeira execução) para rotacionar a cada 120s
+    referencia = alvo_rom_1 if os.path.exists(alvo_rom_1) else alvo_rom_0
+    deve_rotacionar = True
+    if os.path.exists(referencia):
+        if (time.time() - os.path.getmtime(referencia)) < INTERVALO_ROTACAO_SEGUNDOS:
+            deve_rotacionar = False
+
+    if deve_rotacionar:
+        print(f"[{datetime.now().strftime('%H:%M:%S')}] Rotação de memória (12 slots | ciclo 2m)...")
+        for i in range(len(ARQUIVOS_ROM) - 1, 0, -1):
+            origem, destino = ARQUIVOS_ROM[i - 1], ARQUIVOS_ROM[i]
+            if os.path.exists(origem):
+                try:
+                    os.replace(origem, destino)
+                except OSError:
+                    shutil.copy2(origem, destino)
+
+    return alvo_rom_0
+
 
 
 def gerar_arquivo_unificado(coletas: List[dict]) -> None:
@@ -720,13 +735,21 @@ def executar_pipeline_coleta() -> None:
     coletas.extend([ptax] + tv_dados + finnhub_dados)
 
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Coletando MT5 (WIN_FUT sempre)...")
+    mt5_sessao_aberta = False
     try:
         from Coletor_MT5_v2_2 import executar_coleta_mt5_v2
-        executar_coleta_mt5_v2()
+        res_mt5 = executar_coleta_mt5_v2(manter_aberto=True)
+        mt5_sessao_aberta = bool(res_mt5 and (res_mt5.get("mt5") or {}).get("conectado"))
     except Exception as e:
         logger.warning("[COLETOR] Falha executando Coletor_MT5_v2_2.executar_coleta_mt5_v2: %s", e)
 
-    coletas.extend(coletar_mt5_acoes_b3())
+    try:
+        coletas.extend(coletar_mt5_acoes_b3(mt5_ja_inicializado=mt5_sessao_aberta))
+    finally:
+        if mt5_sessao_aberta:
+            mt5.shutdown()
+            print("🔌 MT5 desconectado (ciclo unificado).")
+
 
     di1_mt5_lista = coletar_di1_mt5()
     if di1_mt5_lista:

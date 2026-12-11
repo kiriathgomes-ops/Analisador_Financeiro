@@ -183,7 +183,7 @@ def calcular_ibov_adr_brl(ativos, var_wdo, var_di_bps, agora_time):
     return (0.30 * cesta_commodities) + (0.25 * cesta_bancos) + (0.45 * cesta_domesticas)
 
 def blue_chips_fora_do_leilao(ativos):
-    acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "ELET3", "B3SA3"]
+    acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "AXIA3", "B3SA3"]
     abertas = 0
     for tk in acoes_cesta:
         st = obter_ativo(ativos, tk)
@@ -199,7 +199,7 @@ def calcular_ibov_b3_real(ativos):
 
     pesos_b3 = {
         "VALE3": 0.220, "PETR4": 0.200, "ITUB4": 0.160, "BBDC4": 0.090,
-        "WEGE3": 0.090, "BBAS3": 0.080, "ELET3": 0.080, "B3SA3": 0.080,
+        "WEGE3": 0.090, "BBAS3": 0.080, "AXIA3": 0.080, "B3SA3": 0.080,
     }
 
     soma_ponderada = 0.0

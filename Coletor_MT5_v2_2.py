@@ -640,7 +640,7 @@ def salvar_json(dados):
 # FUNÇÃO PARA INTEGRAÇÃO COM O PIPELINE (Coletor.py)
 # ================================================================
 
-def executar_coleta_mt5_v2():
+def executar_coleta_mt5_v2(manter_aberto: bool = False):
     if not conectar_mt5():
         return {
             "versao_coletor": "2.2",
@@ -695,10 +695,11 @@ def executar_coleta_mt5_v2():
         return None
 
     finally:
-        mt5.shutdown()
-        print()
-        print("🔌 MT5 desconectado.")
-        print()
+        if not manter_aberto:
+            mt5.shutdown()
+            print()
+            print("🔌 MT5 desconectado.")
+            print()
 
 
 # ================================================================

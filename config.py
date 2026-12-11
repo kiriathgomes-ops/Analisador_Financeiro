@@ -249,7 +249,7 @@ ATIVOS_MT5_B3: List[Dict[str, str]] = [
     {"ativo": "BBAS3", "ticker_coleta": "BBAS3", "id_interno": "BBAS3", "categoria": "Ações B3"},
     {"ativo": "BBDC4", "ticker_coleta": "BBDC4", "id_interno": "BBDC4", "categoria": "Ações B3"},
     {"ativo": "B3SA3", "ticker_coleta": "B3SA3", "id_interno": "B3SA3", "categoria": "Ações B3"},
-    {"ativo": "ELET3", "ticker_coleta": "ELET3", "id_interno": "ELET3", "categoria": "Ações B3"},
+    {"ativo": "AXIA3", "ticker_coleta": "AXIA3", "id_interno": "AXIA3", "categoria": "Ações B3"},
     {"ativo": "WEGE3", "ticker_coleta": "WEGE3", "id_interno": "WEGE3", "categoria": "Ações B3"},
     {"ativo": "BOVA11", "ticker_coleta": "BOVA11", "id_interno": "BOVA11", "categoria": "Ações B3"},
 ]
@@ -295,6 +295,9 @@ MAPEAMENTO_TICKERS: Dict[str, str] = {
     "BBAS3": "BBAS3",
     "BBDC4": "BBDC4",
     "B3SA3": "B3SA3",
+    "AXIA3": "AXIA3",
+    "WEGE3": "WEGE3",
+    "BOVA11": "BOVA11",
 }
 
 # ------------------------------------------------------------
