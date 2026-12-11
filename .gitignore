@@ -22,6 +22,7 @@ Coletas/App_Completo.txt
 # Exceções de configuração dentro de Coletas/ que DEVEM ser versionadas
 !Coletas/config_regiao.json
 !Coletas/config_motor.json
+Coletas/graphify-out/
 
 # =================================================================
 # 2. SEGREDOS E CREDENCIAIS (Jamais versionar)

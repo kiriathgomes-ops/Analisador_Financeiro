@@ -350,58 +350,90 @@ st.markdown("---")
 # ==============================================================================
 @st.fragment(run_every=REFRESH_SEG_DADOS)
 def _bloco_estruturas():
-    st.markdown("### 🏢 Detalhamento de Estruturas (Base M5)")
+    st.markdown('### 🏢 Detalhamento de Estruturas (Base M5)')
     dados_smc = carregar_json_defensivo(str(ARQUIVOS_TF[5]))
+    preco_atual = float(dados_smc.get('preco_atual') or 0.0)
+
+    def _badge_distancia(low: float, high: float):
+        if preco_atual <= 0:
+            return False, ''
+        if low <= preco_atual <= high:
+            return True, "<span style='background:#00d4ff; color:#0e1117; font-weight:800; padding:1px 6px; border-radius:4px; font-size:0.78em;'>🎯 PREÇO AQUI</span>"
+        if preco_atual < low:
+            dist = low - preco_atual
+            return False, f"<span style='color:#8b949e; font-size:0.82em;'>(↑ +{dist:,.0f} pts)</span>"
+        dist = preco_atual - high
+        return False, f"<span style='color:#8b949e; font-size:0.82em;'>(↓ -{dist:,.0f} pts)</span>"
+
+    if preco_atual > 0:
+        st.markdown(
+            f"<div style='background:#161b24; border:1px solid #00d4ff; border-radius:8px; padding:8px 14px; margin-bottom:12px; display:inline-block;'>"
+            f"📍 <b>Preço Atual WIN (Base M5):</b> <span style='color:#00d4ff; font-size:1.1rem; font-weight:800;'>{preco_atual:,.0f} pts</span>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
     col_ob, col_fvg, col_liq = st.columns(3)
 
     with col_ob:
-        st.markdown("#### 🟢 Order Blocks")
-        obs = dados_smc.get("order_blocks", [])
+        st.markdown('#### 🟢 Order Blocks')
+        obs = dados_smc.get('order_blocks', [])
         if obs:
             for ob in obs:
-                cor = "#00ff88" if ob["tipo"] == "COMPRA" else "#ff6b6b"
-                validado = ob.get("validado_por", "")
-                badge = f" <span style='color:#00d4ff; font-size:0.8em;'>[{validado}]</span>" if validado else ""
+                dentro, tag_dist = _badge_distancia(float(ob['low']), float(ob['high']))
+                cor = '#00d4ff' if dentro else ('#00ff88' if ob['tipo'] == 'COMPRA' else '#ff6b6b')
+                bg = '#1b2636' if dentro else '#161b24'
+                validado = ob.get('validado_por', '')
+                badge = f" <span style='color:#00d4ff; font-size:0.8em;'>[{validado}]</span>" if validado else ''
                 st.markdown(f"""
-                <div style='background-color:#161b24; padding:10px; border-radius:6px; margin-bottom:8px; border-left:4px solid {cor};'>
-                    <b>OB de {ob['tipo']}</b>{badge}<br>
+                <div style='background-color:{bg}; padding:10px; border-radius:6px; margin-bottom:8px; border-left:4px solid {cor};'>
+                    <b>OB de {ob['tipo']}</b>{badge} {tag_dist}<br>
                     • Ref: <b>{ob['preco']:,.0f}</b><br>
                     • Range: {ob['low']:,.0f} - {ob['high']:,.0f}
                 </div>
                 """, unsafe_allow_html=True)
         else:
-            st.caption("Nenhum Order Block ativo.")
+            st.caption('Nenhum Order Block ativo.')
 
     with col_fvg:
-        st.markdown("#### 🕳️ Fair Value Gaps")
-        fvgs = dados_smc.get("fair_value_gaps", [])
+        st.markdown('#### 🕳️ Fair Value Gaps')
+        fvgs = dados_smc.get('fair_value_gaps', [])
         if fvgs:
             for fvg in fvgs:
-                cor = "#00ff88" if fvg["tipo"] == "COMPRA" else "#ff6b6b"
+                dentro, tag_dist = _badge_distancia(float(fvg['inferior']), float(fvg['superior']))
+                cor = '#00d4ff' if dentro else ('#00ff88' if fvg['tipo'] == 'COMPRA' else '#ff6b6b')
+                bg = '#1b2636' if dentro else '#161b24'
+                st_txt = '⚠️ Preenchido' if fvg.get('preenchido') else '🟢 Aberto'
                 st.markdown(f"""
-                <div style='background-color:#161b24; padding:10px; border-radius:6px; margin-bottom:8px; border-left:4px solid {cor};'>
-                    <b>FVG {fvg['tipo']}</b><br>
+                <div style='background-color:{bg}; padding:10px; border-radius:6px; margin-bottom:8px; border-left:4px solid {cor};'>
+                    <b>FVG {fvg['tipo']}</b> {tag_dist}<br>
                     • Faixa: {fvg['inferior']:,.0f} ➔ {fvg['superior']:,.0f}<br>
-                    • Status: {'⚠️ Preenchido' if fvg.get('preenchido') else '🟢 Aberto'}
+                    • Status: {st_txt}
                 </div>
                 """, unsafe_allow_html=True)
         else:
-            st.caption("Nenhum FVG em aberto.")
+            st.caption('Nenhum FVG em aberto.')
 
     with col_liq:
-        st.markdown("#### 🎯 Liquidez Institucional")
-        liq = dados_smc.get("liquidez", {})
-        bsl = liq.get("bsl", [])
-        ssl = liq.get("ssl", [])
+        st.markdown('#### 🎯 Liquidez Institucional')
+        liq = dados_smc.get('liquidez', {})
+        bsl = liq.get('bsl', [])
+        ssl = liq.get('ssl', [])
 
-        st.markdown("**🌐 BSL (Alvos Acima)**")
+        st.markdown('**🌐 BSL (Alvos Acima)**')
         if bsl:
-            for p in bsl: st.markdown(f"• `{p:,.0f}` — *Equal Highs*")
-        else: st.caption("Sem BSL mapeado.")
+            for p in bsl:
+                diff_txt = f' *(+{float(p) - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
+                st.markdown(f'• `{p:,.0f}` — *Equal Highs*{diff_txt}')
+        else:
+            st.caption('Sem BSL mapeado.')
 
-        st.markdown("**🩸 SSL (Alvos Abaixo)**")
+        st.markdown('**🩸 SSL (Alvos Abaixo)**')
         if ssl:
-            for p in ssl: st.markdown(f"• `{p:,.0f}` — *Equal Lows*")
-        else: st.caption("Sem SSL mapeado.")
+            for p in ssl:
+                diff_txt = f' *({float(p) - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
+                st.markdown(f'• `{p:,.0f}` — *Equal Lows*{diff_txt}')
+        else:
+            st.caption('Sem SSL mapeado.')
 
 _bloco_estruturas()
