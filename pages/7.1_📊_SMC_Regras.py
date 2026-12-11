@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Módulo: pages/7.1_📊_SMC_Regras.py
-Versão: 5.0 - Cockpit Master (Dashboard MTF, Tabs, Gráficos Filtrados e UI/UX Refinada)
+Versão: 6.0 - Cockpit Master (Dashboard MTF, Tabs, Gráficos Filtrados e UI/UX Refinada)
 Objetivo: Renderizar estruturas SMC/ICT em gráfico de candles reais (MT5).
 """
 
@@ -348,11 +348,22 @@ st.markdown("---")
 # ==============================================================================
 # 5. ESTRUTURAS DETALHADAS (FRAGMENT)
 # ==============================================================================
-@st.fragment(run_every=REFRESH_SEG_DADOS)
+def _obter_preco_win_tempo_real(fallback_smc: float) -> tuple[float, str]:
+    arq_val = Path(__file__).resolve().parent.parent / 'Coletas' / 'Dados_Validados.json'
+    dados_val = carregar_json_defensivo(str(arq_val))
+    for item in dados_val.get('ativos_validados', []):
+        if isinstance(item, dict) and item.get('ativo_id') == 'WIN_FUT':
+            val = item.get('close')
+            if val is not None and float(val) > 0:
+                return float(val), 'Tempo Real (Dados_Validados)'
+    return fallback_smc, 'Snapshot M5'
+
+@st.fragment(run_every=10)
 def _bloco_estruturas():
     st.markdown('### 🏢 Detalhamento de Estruturas (Base M5)')
     dados_smc = carregar_json_defensivo(str(ARQUIVOS_TF[5]))
-    preco_atual = float(dados_smc.get('preco_atual') or 0.0)
+    preco_smc = float(dados_smc.get('preco_atual') or 0.0)
+    preco_atual, fonte_preco = _obter_preco_win_tempo_real(preco_smc)
 
     def _badge_distancia(low: float, high: float):
         if preco_atual <= 0:
@@ -367,7 +378,7 @@ def _bloco_estruturas():
 
     def _linha_marcador_preco():
         st.markdown(
-            f"<div style='display:flex; align-items:center; gap:8px; margin:6px 0 10px 0;'>"
+            f"<div style='display:flex; align-items:center; gap:8px; margin:8px 0 10px 0;'>"
             f"<div style='flex:1; height:2px; background:linear-gradient(90deg, transparent, #00d4ff);'></div>"
             f"<span style='background:#00d4ff; color:#0e1117; font-weight:900; font-size:0.78rem; padding:2px 10px; border-radius:12px; white-space:nowrap;'>"
             f"➔ 🎯 PREÇO: {preco_atual:,.0f} pts</span>"
@@ -379,7 +390,7 @@ def _bloco_estruturas():
     if preco_atual > 0:
         st.markdown(
             f"<div style='background:#161b24; border:1px solid #00d4ff; border-radius:8px; padding:8px 14px; margin-bottom:12px; display:inline-block;'>"
-            f"📍 <b>Preço Atual WIN (Base M5):</b> <span style='color:#00d4ff; font-size:1.1rem; font-weight:800;'>{preco_atual:,.0f} pts</span>"
+            f"📍 <b>Preço Atual WIN ({fonte_preco}):</b> <span style='color:#00d4ff; font-size:1.1rem; font-weight:800;'>{preco_atual:,.0f} pts</span>"
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -444,21 +455,24 @@ def _bloco_estruturas():
     with col_liq:
         st.markdown('#### 🎯 Liquidez Institucional')
         liq = dados_smc.get('liquidez', {})
-        bsl = liq.get('bsl', [])
-        ssl = liq.get('ssl', [])
+        bsl = sorted([float(p) for p in liq.get('bsl', [])], reverse=True)
+        ssl = sorted([float(p) for p in liq.get('ssl', [])], reverse=True)
 
-        st.markdown('**?? BSL (Alvos Acima)**')
+        st.markdown('**🌐 BSL (Alvos Acima)**')
         if bsl:
             for p in bsl:
-                diff_txt = f' *(+{float(p) - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
+                diff_txt = f' *(+{p - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
                 st.markdown(f'• `{p:,.0f}` — *Equal Highs*{diff_txt}')
         else:
             st.caption('Sem BSL mapeado.')
 
-        st.markdown('**?? SSL (Alvos Abaixo)**')
+        if preco_atual > 0:
+            _linha_marcador_preco()
+
+        st.markdown('**🩸 SSL (Alvos Abaixo)**')
         if ssl:
             for p in ssl:
-                diff_txt = f' *({float(p) - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
+                diff_txt = f' *({p - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
                 st.markdown(f'• `{p:,.0f}` — *Equal Lows*{diff_txt}')
         else:
             st.caption('Sem SSL mapeado.')
