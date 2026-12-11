@@ -615,21 +615,25 @@ def _rotacionar_historico():
     except Exception as e:
         print(f"[ROTACAO] Aviso: falha geral: {e}")
 
+def _escrever_json_atomico(caminho: str, dados: dict) -> None:
+    caminho_tmp = f"{caminho}.tmp"
+    with open(caminho_tmp, "w", encoding="utf-8") as arquivo:
+        json.dump(dados, arquivo, ensure_ascii=False, indent=4)
+    os.replace(caminho_tmp, caminho)
+
 
 def salvar_json(dados):
-
-    with open(ARQUIVO_ATUAL, "w", encoding="utf-8") as arquivo:
-        json.dump(dados, arquivo, ensure_ascii=False, indent=4)
+    _escrever_json_atomico(ARQUIVO_ATUAL, dados)
 
     agora_dt = datetime.now()
     nome_historico = f"MT5_v2_2_{agora_dt.strftime('%Y%m%d_%H%M%S_%f')}.json"
     arquivo_historico = os.path.join(HISTORICO_DIR, nome_historico)
 
-    with open(arquivo_historico, "w", encoding="utf-8") as arquivo:
-        json.dump(dados, arquivo, ensure_ascii=False, indent=4)
+    _escrever_json_atomico(arquivo_historico, dados)
 
     _rotacionar_historico()
     return arquivo_historico
+
 
 
 # ================================================================
