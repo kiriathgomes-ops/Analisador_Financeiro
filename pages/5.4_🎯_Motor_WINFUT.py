@@ -116,7 +116,7 @@ def calcular_ibov_adr_brl(ativos, var_wdo, var_di_bps, agora_time):
     return (0.30 * c_comm) + (0.25 * c_bancos) + (0.45 * c_dom)
 
 def blue_chips_fora_do_leilao(ativos):
-    acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "ELET3", "B3SA3"]
+    acoes_cesta = ["VALE3", "PETR4", "ITUB4", "BBDC4", "WEGE3", "BBAS3", "AXIA3", "B3SA3"]
     abertas = sum(
         1 for tk in acoes_cesta
         if (obter_ativo(ativos, tk).get("bid") or 0.0) > 0
@@ -130,8 +130,9 @@ def calcular_ibov_b3_real(ativos):
 
     pesos_b3 = {
         "VALE3": 0.220, "PETR4": 0.200, "ITUB4": 0.160, "BBDC4": 0.090,
-        "WEGE3": 0.090, "BBAS3": 0.080, "ELET3": 0.080, "B3SA3": 0.080,
+        "WEGE3": 0.090, "BBAS3": 0.080, "AXIA3": 0.080, "B3SA3": 0.080,
     }
+    
     soma, peso_val = 0.0, 0.0
     for tk, p in pesos_b3.items():
         it = obter_ativo(ativos, tk)
@@ -344,21 +345,22 @@ def render_painel_ao_vivo():
     us10y_obj = obter_ativo(ativos, "US10Y") or obter_ativo(ativos, "TVC:US10Y")
     us10y = us10y_obj.get("variacao_pct") or 0.0
 
-    #spread_anomalo = abs(spread) > 1200.0
-    spread_anomalo = abs(spread) > 1600.0
+    from winfut_engine import verificar_circuit_breakers as verificar_cb_engine
+    spread_anomalo = abs(spread) > 1200.0
     estresse_local = (var_wdo_pct > 0.60 and var_di_bps >= 12.0 and dxy <= 0.0 and us10y <= 0.0)
     risk_off = (es1 < -1.0 or nq1 < -1.2 or vix > 8.0)
     risk_on = (es1 > 1.0 and nq1 > 1.2 and vix < -6.0)
 
     if spread <= -gatilho_ativo:
-        bloqueado = estresse_local or risk_off or spread_anomalo
+        st_cb, mot_cb = verificar_cb_engine("COMPRA_WIN", ativos, var_wdo_pct, var_di_bps, win_atual, spread=spread)
+        bloqueado = (st_cb != "LIBERADO")
         entrada_lim = arredondar_tick_win(win_atual - 15)
         dist_alvo = abs(spread)
         alvo_parcial = arredondar_tick_win(entrada_lim + (dist_alvo * 0.55))
         alvo_final = arredondar_tick_win(win_justo - zona_morta_ativa)
         stop_tec = arredondar_tick_win(entrada_lim - stop_pts_ativo)
         borda_boleta = "#ffb300" if bloqueado else "#00ff88"
-        titulo_boleta = "⛔ COMPRA BLOQUEADA PELO FILTRO (NÃO ENVIAR ORDEM)" if bloqueado else "🟢 PLANO DE BOLETA — COMPRA LIMITADA (WIN DESCONTADO)"
+        titulo_boleta = f"⛔ COMPRA BLOQUEADA [{st_cb}] — {mot_cb}" if bloqueado else "🟢 PLANO DE BOLETA — COMPRA LIMITADA (WIN DESCONTADO)"
 
         st.markdown(
             f"""
@@ -375,14 +377,15 @@ def render_painel_ao_vivo():
             unsafe_allow_html=True,
         )
     elif spread >= gatilho_ativo:
-        bloqueado = risk_on or spread_anomalo
+        st_cb, mot_cb = verificar_cb_engine("VENDA_WIN", ativos, var_wdo_pct, var_di_bps, win_atual, spread=spread)
+        bloqueado = (st_cb != "LIBERADO")
         entrada_lim = arredondar_tick_win(win_atual + 15)
         dist_alvo = abs(spread)
         alvo_parcial = arredondar_tick_win(entrada_lim - (dist_alvo * 0.55))
         alvo_final = arredondar_tick_win(win_justo + zona_morta_ativa)
         stop_tec = arredondar_tick_win(entrada_lim + stop_pts_ativo)
         borda_boleta = "#ffb300" if bloqueado else "#ff4b4b"
-        titulo_boleta = "⛔ VENDA BLOQUEADA PELO FILTRO (NÃO ENVIAR ORDEM)" if bloqueado else "🔴 PLANO DE BOLETA — VENDA LIMITADA (WIN SOBRECOMPRADO)"
+        titulo_boleta = f"⛔ VENDA BLOQUEADA [{st_cb}] — {mot_cb}" if bloqueado else "🔴 PLANO DE BOLETA — VENDA LIMITADA (WIN SOBRECOMPRADO)"
 
         st.markdown(
             f"""

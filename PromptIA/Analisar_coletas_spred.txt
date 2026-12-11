@@ -1,0 +1,29 @@
+Atue como um Engenheiro de Software Quantitativo e Analista de Microestrutura de Mercado especializado em Mini Índice B3 (WINFUT) e arbitragem estatística (Fair Value / Spread Operacional).
+
+Vou anexar dois arquivos de telemetria de um mesmo pregão gerados pelo meu motor operacional (`Quant Terminal V2.5`):
+1. `YYYY-MM-DD.jsonl` (`Sinais_Log`): Contém todos os eventos de sinal disparado (`DISPARADO`) e sinais filtrados pelas travas de segurança (`BLOQUEADO_SPREAD`, `BLOQUEADO_SMC_MTF`, circuit-breakers), incluindo timestamp, regime (`ADR-PRE`, `ADR-FALLBACK`, `B3-REAL`), preço do `WIN_FUT`, `WIN_Justo`, `spread`, contexto macro (`WDO`, `DI1_2031`, `SP500_FUT`, `VIX`) e leitura institucional SMC (`M15`, `M5`, `M1`, `OB`, `FVG`).
+2. `YYYY-MM-DD.csv` (`spread_historico`): Série temporal contínua (tick/intervalo) contendo a evolução real do `WIN_FUT`, `WIN_Justo`, `spread` e regime ao longo de todo o pregão.
+
+Cruze os dois arquivos rigorosamente (usando cálculo exato sobre os dados reais, sem estimar ou inventar valores) e entregue uma **Auditoria Forense de Desempenho Quantitativo** dividida nas seguintes seções:
+
+### 1. Resumo Executivo da Sessão
+* Total de eventos no `.jsonl`, divididos entre **Bloqueios Preventivos** (por tipo de trava) e **Disparos Realizados (`DISPARADO`)**.
+* Taxa de eficiência dos bloqueios: quantos bloqueios evitaram entradas contra a tendência ou antes de movimentos adversos relevantes no `.csv`.
+* Taxa de acerto bruto e líquido dos sinais `DISPARADO` (considerando alvo técnico/parcial vs. stop).
+* Impacto de mudanças de regime (`ADR-PRE` -> `ADR-FALLBACK` -> `B3-REAL`) na estabilidade e magnitude do spread.
+
+### 2. Tabela de Auditoria Individual dos Sinais Disparados (`DISPARADO`)
+Para **cada** sinal `DISPARADO` no `.jsonl`, localize o timestamp exato no `.csv` e calcule a trajetória subsequente do preço até o fim do arquivo (ou até atingir stop/alvo):
+* **Horário** e **Regime** (`ADR-PRE`, `ADR-FALLBACK`, `B3-REAL`).
+* **Direção** (`COMPRA_WIN` / `VENDA_WIN`), **Preço de Entrada (`WIN_FUT`)**, **WIN Justo** e **Spread no Disparo**.
+* **MFE (Maximum Favorable Excursion):** Deslocamento máximo em pontos a favor da operação após o disparo (e em quantos minutos ocorreu).
+* **MAE (Maximum Adverse Excursion):** Calor máximo em pontos contra a operação antes do MFE (e se violaria um stop técnico padrão de ~180–250 pts).
+* **Veredito Técnico:** Classifique como `ALVO CHEIO`, `PARCIAL + BE`, `STOPADO` ou `EM ANDAMENTO`, justificando com o contexto SMC (`OB`/`FVG`/MTF) e macro do momento.
+
+### 3. Análise de Eficiência das Travas de Proteção (`BLOQUEADO_*`)
+* Avalie os principais blocos de sinais rejeitados (`BLOQUEADO_SMC_MTF`, `BLOQUEADO_SPREAD`, etc.).
+* Identifique se alguma trava **salvou** o operacional de topos/fundos falsos ou se alguma trava foi **conservadora demais** (bloqueando movimentos limpos a favor do spread).
+
+### 4. Diagnóstico de Vulnerabilidades & Recomendações de Calibração
+* Identifique padrões de falha ou calor excessivo por **faixa horária** (ex: primeiros 5 min da abertura `09:00–09:05`, janela das `10:00`, horário de almoço), **regime de cálculo** ou **confluência SMC** (ex: vender em cima de `FVG_COMPRA` ou comprar em `OB_VENDA`).
+* Proponha até **3 regras objetivas e parametrizáveis** (com valores numéricos exatos) para melhorar o filtro de entrada ou gestão de risco sem sacrificar os melhores sinais do dia.

@@ -222,8 +222,7 @@ def calcular_ibov_b3_real(ativos):
 
 def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atual=0.0, spread=0.0):
     if abs(spread) > 1200.0:
-        return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1600 pts)"
-        #return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1200 pts)"
+        return "BLOQUEADO_SPREAD", f"Spread anômalo ({spread:+.0f} pts > 1200 pts)"
 
     es1 = obter_ativo(ativos, "SP500_FUT").get("variacao_pct") or 0.0
     nq1 = obter_ativo(ativos, "NASDAQ_FUT").get("variacao_pct") or 0.0
@@ -248,17 +247,27 @@ def verificar_circuit_breakers(direcao, ativos, var_wdo_pct, var_di_bps, win_atu
     if smc_z.get("disponivel"):
         veredito_mtf = str(smc_z.get("veredito_mtf") or "").upper()
         dir_dom = str(smc_z.get("direcao_dominante") or "").upper()
+        zona_ativa = str(smc_z.get("zona_ativa") or "")
 
         if direcao == "COMPRA_WIN" and "ALINHADO_FORTE" in veredito_mtf and dir_dom == "BAIXA":
             return "BLOQUEADO_SMC_MTF", "Compra bloqueada contra SMC MTF ALINHADO_FORTE BAIXA"
         if direcao == "VENDA_WIN" and "ALINHADO_FORTE" in veredito_mtf and dir_dom == "ALTA":
             return "BLOQUEADO_SMC_MTF", "Venda bloqueada contra SMC MTF ALINHADO_FORTE ALTA"
 
+        # Trava dura de zona oposta isolada (FVG/OB oposto sem zona a favor no mesmo nível)
+        tem_demanda = ("FVG_COMPRA" in zona_ativa) or ("OB_COMPRA" in zona_ativa)
+        tem_oferta = ("FVG_VENDA" in zona_ativa) or ("OB_VENDA" in zona_ativa)
+        if direcao == "VENDA_WIN" and tem_demanda and not tem_oferta:
+            return "BLOQUEADO_ZONA_SMC", f"Venda bloqueada em zona de demanda isolada ({zona_ativa})"
+        if direcao == "COMPRA_WIN" and tem_oferta and not tem_demanda:
+            return "BLOQUEADO_ZONA_SMC", f"Compra bloqueada em zona de oferta isolada ({zona_ativa})"
+
         if modo_smc == "FILTRO":
             if direcao == "COMPRA_WIN" and smc_z.get("bloqueio_compra"):
                 return "BLOQUEADO_SMC", smc_z["bloqueio_compra"]
             if direcao == "VENDA_WIN" and smc_z.get("bloqueio_venda"):
                 return "BLOQUEADO_SMC", smc_z["bloqueio_venda"]
+
 
     sufixo_smc = f" | SMC [{modo_smc}]: {smc_z.get('zona_ativa')}" if smc_z.get("disponivel") else ""
     return "LIBERADO", f"Condições macro e locais alinhadas{sufixo_smc}"
