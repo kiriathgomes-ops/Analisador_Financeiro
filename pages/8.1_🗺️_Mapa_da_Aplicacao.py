@@ -10,10 +10,11 @@ import json
 from pathlib import Path
 
 # Importação de caminhos centralizados do config.py da V2
-from config import FILE_PIPELINE_LOG, COLETAS_DIR
+from config import COLETAS_DIR
 
-# Definição do caminho do mapa de fluxo dinâmico
+# Definição dos caminhos dinâmicos do mapa e log
 FILE_MAPA_FLUXO = COLETAS_DIR / "Mapa_Fluxo.json"
+FILE_PIPELINE_LOG = COLETAS_DIR / "Pipeline_Log.json"
 
 def carregar_json_defensivo(caminho):
     if not caminho.exists():
