@@ -365,6 +365,17 @@ def _bloco_estruturas():
         dist = preco_atual - high
         return False, f"<span style='color:#8b949e; font-size:0.82em;'>(↓ -{dist:,.0f} pts)</span>"
 
+    def _linha_marcador_preco():
+        st.markdown(
+            f"<div style='display:flex; align-items:center; gap:8px; margin:6px 0 10px 0;'>"
+            f"<div style='flex:1; height:2px; background:linear-gradient(90deg, transparent, #00d4ff);'></div>"
+            f"<span style='background:#00d4ff; color:#0e1117; font-weight:900; font-size:0.78rem; padding:2px 10px; border-radius:12px; white-space:nowrap;'>"
+            f"➔ 🎯 PREÇO: {preco_atual:,.0f} pts</span>"
+            f"<div style='flex:1; height:2px; background:linear-gradient(90deg, #00d4ff, transparent);'></div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
     if preco_atual > 0:
         st.markdown(
             f"<div style='background:#161b24; border:1px solid #00d4ff; border-radius:8px; padding:8px 14px; margin-bottom:12px; display:inline-block;'>"
@@ -377,10 +388,16 @@ def _bloco_estruturas():
 
     with col_ob:
         st.markdown('#### 🟢 Order Blocks')
-        obs = dados_smc.get('order_blocks', [])
+        obs = sorted(dados_smc.get('order_blocks', []), key=lambda x: float(x['high']), reverse=True)
         if obs:
+            marcador_exibido = (preco_atual <= 0)
             for ob in obs:
-                dentro, tag_dist = _badge_distancia(float(ob['low']), float(ob['high']))
+                low_v, high_v = float(ob['low']), float(ob['high'])
+                dentro, tag_dist = _badge_distancia(low_v, high_v)
+                if not marcador_exibido and (dentro or preco_atual > high_v):
+                    if not dentro:
+                        _linha_marcador_preco()
+                    marcador_exibido = True
                 cor = '#00d4ff' if dentro else ('#00ff88' if ob['tipo'] == 'COMPRA' else '#ff6b6b')
                 bg = '#1b2636' if dentro else '#161b24'
                 validado = ob.get('validado_por', '')
@@ -389,28 +406,38 @@ def _bloco_estruturas():
                 <div style='background-color:{bg}; padding:10px; border-radius:6px; margin-bottom:8px; border-left:4px solid {cor};'>
                     <b>OB de {ob['tipo']}</b>{badge} {tag_dist}<br>
                     • Ref: <b>{ob['preco']:,.0f}</b><br>
-                    • Range: {ob['low']:,.0f} - {ob['high']:,.0f}
+                    • Range: {low_v:,.0f} - {high_v:,.0f}
                 </div>
                 """, unsafe_allow_html=True)
+            if not marcador_exibido:
+                _linha_marcador_preco()
         else:
             st.caption('Nenhum Order Block ativo.')
 
     with col_fvg:
         st.markdown('#### 🕳️ Fair Value Gaps')
-        fvgs = dados_smc.get('fair_value_gaps', [])
+        fvgs = sorted(dados_smc.get('fair_value_gaps', []), key=lambda x: float(x['superior']), reverse=True)
         if fvgs:
+            marcador_exibido = (preco_atual <= 0)
             for fvg in fvgs:
-                dentro, tag_dist = _badge_distancia(float(fvg['inferior']), float(fvg['superior']))
+                low_v, high_v = float(fvg['inferior']), float(fvg['superior'])
+                dentro, tag_dist = _badge_distancia(low_v, high_v)
+                if not marcador_exibido and (dentro or preco_atual > high_v):
+                    if not dentro:
+                        _linha_marcador_preco()
+                    marcador_exibido = True
                 cor = '#00d4ff' if dentro else ('#00ff88' if fvg['tipo'] == 'COMPRA' else '#ff6b6b')
                 bg = '#1b2636' if dentro else '#161b24'
                 st_txt = '⚠️ Preenchido' if fvg.get('preenchido') else '🟢 Aberto'
                 st.markdown(f"""
                 <div style='background-color:{bg}; padding:10px; border-radius:6px; margin-bottom:8px; border-left:4px solid {cor};'>
                     <b>FVG {fvg['tipo']}</b> {tag_dist}<br>
-                    • Faixa: {fvg['inferior']:,.0f} ➔ {fvg['superior']:,.0f}<br>
+                    • Faixa: {low_v:,.0f} ➔ {high_v:,.0f}<br>
                     • Status: {st_txt}
                 </div>
                 """, unsafe_allow_html=True)
+            if not marcador_exibido:
+                _linha_marcador_preco()
         else:
             st.caption('Nenhum FVG em aberto.')
 
@@ -420,7 +447,7 @@ def _bloco_estruturas():
         bsl = liq.get('bsl', [])
         ssl = liq.get('ssl', [])
 
-        st.markdown('**🌐 BSL (Alvos Acima)**')
+        st.markdown('**?? BSL (Alvos Acima)**')
         if bsl:
             for p in bsl:
                 diff_txt = f' *(+{float(p) - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
@@ -428,7 +455,7 @@ def _bloco_estruturas():
         else:
             st.caption('Sem BSL mapeado.')
 
-        st.markdown('**🩸 SSL (Alvos Abaixo)**')
+        st.markdown('**?? SSL (Alvos Abaixo)**')
         if ssl:
             for p in ssl:
                 diff_txt = f' *({float(p) - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
