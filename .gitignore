@@ -101,3 +101,10 @@ ferramentas/auditoria/arquivo_morto/
 ferramentas/auditoria/*.json
 ferramentas/auditoria/*.bak
 lixeira_analise/
+logs/
+Imagens/
+docs/
+ferramentas/
+auditoria/
+amostra/
+

@@ -439,26 +439,35 @@ def _bloco_estruturas():
     with col_liq:
         st.markdown('#### 🎯 Liquidez Institucional')
         liq = dados_smc.get('liquidez', {})
-        bsl = sorted([float(p) for p in liq.get('bsl', [])], reverse=True)
-        ssl = sorted([float(p) for p in liq.get('ssl', [])], reverse=True)
+        niveis_liq = []
 
-        st.markdown('**🌐 BSL (Alvos Acima)**')
-        if bsl:
-            for p in bsl:
-                diff_txt = f' *(+{p - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
-                st.markdown(f'• `{p:,.0f}` — *Equal Highs*{diff_txt}')
+        for p in liq.get('bsl', []):
+            if p is not None and float(p) > 0:
+                niveis_liq.append((float(p), 'BSL', '🌐', 'Equal Highs'))
+
+        for p in liq.get('ssl', []):
+            if p is not None and float(p) > 0:
+                niveis_liq.append((float(p), 'SSL', '🩸', 'Equal Lows'))
+
+        # Ordena do maior nível de preço para o menor
+        niveis_liq.sort(key=lambda item: item[0], reverse=True)
+
+        if niveis_liq:
+            marcador_exibido = (preco_atual <= 0)
+            for preco_nivel, rotulo, icone, desc in niveis_liq:
+                if not marcador_exibido and preco_atual >= preco_nivel:
+                    _linha_marcador_preco()
+                    marcador_exibido = True
+
+                diff = preco_nivel - preco_atual
+                sinal = '+' if diff > 0 else ''
+                diff_txt = f' *({sinal}{diff:,.0f} pts)*' if preco_atual > 0 else ''
+                st.markdown(f'{icone} **`{rotulo}`** `{preco_nivel:,.0f}` — *{desc}*{diff_txt}')
+
+            # Se o preço atual estiver abaixo de todos os níveis listados
+            if not marcador_exibido:
+                _linha_marcador_preco()
         else:
-            st.caption('Sem BSL mapeado.')
-
-        if preco_atual > 0:
-            _linha_marcador_preco()
-
-        st.markdown('**🩸 SSL (Alvos Abaixo)**')
-        if ssl:
-            for p in ssl:
-                diff_txt = f' *({p - preco_atual:,.0f} pts)*' if preco_atual > 0 else ''
-                st.markdown(f'• `{p:,.0f}` — *Equal Lows*{diff_txt}')
-        else:
-            st.caption('Sem SSL mapeado.')
-
+            st.caption('Sem liquidez mapeada.')
+    
 _bloco_estruturas()
