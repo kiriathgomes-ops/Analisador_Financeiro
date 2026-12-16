@@ -8,7 +8,7 @@ Coletas/*.md
 Coletas/*.png
 Coletas/*.jpg
 Coletas/*.csv
-Coletas/*.txt
+Coletas/*.py
 Coletas/Historico*/
 Coletas/cache/
 Coletas/coleta_preco_teorico_historico/
@@ -16,19 +16,17 @@ Coletas/snapshot_*
 Coletas/Snapshots_Sinais/
 Coletas/Sinais_Log/
 Coletas/spread_historico/
+Coletas/graphify-out/
 Coletas/ArquivosApp.py
-Coletas/App_Completo.txt
 
 # Exceções de configuração dentro de Coletas/ que DEVEM ser versionadas
 !Coletas/config_regiao.json
 !Coletas/config_motor.json
-Coletas/graphify-out/
 
 # =================================================================
 # 2. SEGREDOS E CREDENCIAIS (Jamais versionar)
 # =================================================================
 .env
-*.env
 !.env.example
 .streamlit/secrets.toml
 
@@ -43,7 +41,6 @@ temp_*.py
 tmp_*.py
 /_debug_*.py
 ferramentas/_debug_*.py
-cleanup_fase*.py
 
 # =================================================================
 # 4. FIXES, BACKUPS E ARQUIVOS LEGADOS
@@ -58,6 +55,7 @@ _backup_*
 _*_fase*.py
 _legado/
 ferramentas/fixes/backups/
+cleanup_fase*.py
 
 # =================================================================
 # 5. CACHES PYTHON, TEMPORÁRIOS E SISTEMA
@@ -71,7 +69,6 @@ __pycache__/
 *.db
 *.sqlite3
 .venv/
-venv/
 .pytest_cache/
 .mypy_cache/
 .DS_Store
@@ -82,16 +79,13 @@ Thumbs.db
 # =================================================================
 # 6. LIXO LOCAL, NOTAS E DUMPS
 # =================================================================
-dump_v2.txt
+*.txt
 dump_v2.py
-consolidado_projeto.txt
 docs/dump_completo/
 docs/arvore.md
 docs/inventario.md
-NOTAS.md
 *Novotrab*
-Ferramenta01.txt
-0_*.txt
+NOTAS.md
 
 # =================================================================
 # 7. AUDITORIA E LIXEIRA
@@ -103,8 +97,4 @@ ferramentas/auditoria/*.bak
 lixeira_analise/
 logs/
 Imagens/
-docs/
-ferramentas/
-auditoria/
 amostra/
-
