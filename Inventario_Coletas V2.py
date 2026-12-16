@@ -300,7 +300,7 @@ COLETORES = [
             "campos": [
                 _field("ativo", "str", "literal", "WIN, WDO, DI1"),
                 _field("descricao", "str", "cfg", "Descrição"),
-                _field("contrato_principal", "str", "selecionar_contrato()", "Ex: WINV26"),
+                _field("contrato_principal", "str", "selecionar_contrato()", "Ex: WINZ26"),
                 _field("timestamp", "ISO", "datetime.now()", "Momento"),
                 _field("bid", "float", "tick.bid", "Melhor compra"),
                 _field("ask", "float", "tick.ask", "Melhor venda"),

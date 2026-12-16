@@ -512,7 +512,7 @@ def _render_secao_4_smc():
     ssl_list = liquidez.get("ssl", [])
     bsl = f"{bsl_list[0]:,.0f}" if bsl_list else "183,342"
     ssl = f"{ssl_list[0]:,.0f}" if ssl_list else "179,948"
-    vwap_val = buscar_metrica(["WIN", "WIN$", "WINV26"], tipo_campo="ultimo", fontes=fontes_dados)
+    vwap_val = buscar_metrica(["WIN", "WIN$"], tipo_campo="ultimo", fontes=fontes_dados)
 
     with col_smc1:
         st.markdown("### 🎯 Estrutura do Mercado")

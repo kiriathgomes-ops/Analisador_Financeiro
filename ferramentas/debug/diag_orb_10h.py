@@ -86,7 +86,7 @@ def main():
     contrato = load_contrato()
     if not test_mt5():
         return
-    symbols = [contrato, "WINZ26", "WIN$", "WINV26"] if contrato else ["WINZ26", "WIN$", "WINV26"]
+    symbols = [contrato, "WING27", "WIN$", "WINV26"] if contrato else ["WING27", "WIN$", "WINV26"]
     symbols = list(dict.fromkeys([s for s in symbols if s]))
     print(f"\n[SÍMBOLOS A TESTAR] {symbols}\n")
 

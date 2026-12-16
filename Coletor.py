@@ -371,7 +371,7 @@ def _descobrir_contrato_win() -> str:
                 return str(contrato).upper()
         except Exception as e:
             logger.warning("[COLETOR] Falha descobrindo contrato WIN em %s: %s", FILE_MT5_V2, e)
-    return "WINV26"
+    return "WINZ26"
 
 
 def _descobrir_contrato_wdo() -> str:

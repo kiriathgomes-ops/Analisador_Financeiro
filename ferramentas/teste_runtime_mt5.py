@@ -4,7 +4,7 @@
 import MetaTrader5 as mt5
 
 SIMBOLOS = [
-    "WINZ26", "WDOF27", "DI1F27",         # futuros (MT5 v2.2)
+    "WING27", "WDOF27", "DI1F27",         # futuros (MT5 v2.2)
     "VALE3", "PETR4", "ITUB4",            # ações B3 (Coletor.py)
     "BBAS3", "BBDC4", "B3SA3",
 ]

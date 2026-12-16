@@ -215,9 +215,9 @@ def obter_contratos(prefixo):
         for m in meses:
             candidatos.append(f"{prefixo}{m}{aa:02d}")
     if prefixo == "WIN":
-        candidatos.extend(["WIN$", "WINV26", "WINZ26"])
+        candidatos.extend(["WIN$"])
     elif prefixo == "WDO":
-        candidatos.extend(["WDO$", "WDOU26", "WDOV26"])
+        candidatos.extend(["WDO$"])
     elif prefixo == "DI1":
         candidatos.extend(["DI1F27", "DI1F28", "DI1F29"])
 

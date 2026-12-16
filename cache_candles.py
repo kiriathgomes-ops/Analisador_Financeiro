@@ -7,7 +7,7 @@ candles novos (incremental).
 
 Formato: JSON em Coletas/cache/candles_{CONTRATO}_{TF}m.json
 
-Rollover: cache é keyed no contrato real (WINV26). Quando muda, o cache
+Rollover: cache é keyed no contrato real. Quando muda, o cache
 antigo é movido para Coletas/cache/_arquivo/ e um novo é criado.
 
 fix88: fetch incremental dinâmico baseado em gap + sanity check pós-merge.
@@ -347,7 +347,7 @@ def obter_candles(
         qtd: numero de candles desejados
 
     Returns:
-        (lista de candles ordenados por tempo, contrato real ex: "WINV26")
+        (lista de candles ordenados por tempo, contrato real)
     """
     try:
         import MetaTrader5 as mt5

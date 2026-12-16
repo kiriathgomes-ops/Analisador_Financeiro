@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Optional
 class WinSessionMetadata:
     data_sessao: Optional[date] = None
     timestamp_coleta: Optional[datetime] = None
-    contrato_principal: Optional[str] = None   # ex: WINV26
+    contrato_principal: Optional[str] = None   # 
     fonte_last: Optional[str] = None           # "MT5_v2.2" | "MT5_v1"
 
 
