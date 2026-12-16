@@ -257,6 +257,66 @@ def obter_contratos(prefixo):
     return contratos
 
 
+# ================================================================
+# REGRA DE MIGRAÇÃO DE LIQUIDEZ (WIN)
+# ================================================================
+
+RAZAO_MIGRACAO_WIN = 3.0  # próximo contrato precisa ter >= 3x o volume do atual
+
+
+def _volume_d1_para_migracao(nome: str) -> float:
+    """
+    Volume da barra D1 mais recente FECHADA (pregão anterior):
+    usa real_volume; se vier 0, cai para tick_volume.
+    """
+    rates = mt5.copy_rates_from_pos(nome, mt5.TIMEFRAME_D1, 0, 2)
+    if rates is None or len(rates) == 0:
+        return 0.0
+    nomes = rates.dtype.names or ()
+    # Se houver 2 barras, a última é a de hoje (em formação) e a penúltima
+    # é a de ontem (fechada). Usamos a fechada. Se só houver 1, usamos ela.
+    r = rates[-1]
+    if "real_volume" in nomes:
+        rv = float(r["real_volume"] or 0.0)
+        if rv > 0:
+            return rv
+    if "tick_volume" in nomes:
+        return float(r["tick_volume"] or 0.0)
+    return 0.0
+
+
+def _aplicar_regra_migracao(validos):
+    """
+    Regra híbrida para WIN: se o contrato seguinte (em ordem de expiração)
+    tiver volume D1 fechado >= RAZAO_MIGRACAO_WIN vezes o volume do atual,
+    considera que o mercado migrou e escolhe o seguinte.
+    """
+    if len(validos) < 2:
+        return validos
+
+    atual = validos[0]
+    proximo = validos[1]
+
+    vol_atual = _volume_d1_para_migracao(atual["nome"])
+    vol_proximo = _volume_d1_para_migracao(proximo["nome"])
+
+    if vol_atual <= 0:
+        return validos
+
+    razao = vol_proximo / vol_atual
+    if razao >= RAZAO_MIGRACAO_WIN:
+        msg = (
+            f"🔄 Migração de liquidez detectada: "
+            f"{atual['nome']} (vol D1 {vol_atual:.0f}) → {proximo['nome']} "
+            f"(vol D1 {vol_proximo:.0f}), razão {razao:.1f} >= {RAZAO_MIGRACAO_WIN}"
+        )
+        print(msg)
+        logger.info(msg)
+        return [proximo, atual] + validos[2:]
+
+    return validos
+
+
 def selecionar_contrato(prefixo, criterio="expiracao"):
 
     contratos = obter_contratos(prefixo)
@@ -293,6 +353,9 @@ def selecionar_contrato(prefixo, criterio="expiracao"):
 
     if not validos:
         return None, []
+
+    if prefixo == "WIN":
+        validos = _aplicar_regra_migracao(validos)
 
     principal = validos[0]
     return principal, validos
