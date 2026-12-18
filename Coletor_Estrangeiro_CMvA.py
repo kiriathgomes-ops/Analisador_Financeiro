@@ -1,0 +1,210 @@
+import os
+import json
+import time
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+import MetaTrader5 as mt5
+
+# ==============================================================================
+# CONFIGURAÇÕES GERAIS
+# ==============================================================================
+CAMINHO_MT5_GLOBAL = r"C:\Program Files\MetaTrader 5 - Global\terminal64.exe"
+INTERVALO_COLETA_SEG = 5.0
+INTERVALO_REVALIDAR_CONTRATOS_SEG = 3600  # Revalida vencimentos VIX/DXY a cada 1h
+
+PASTA_BASE = os.path.dirname(os.path.abspath(__file__))
+PASTA_COLETAS = os.path.join(PASTA_BASE, "Coletas")
+ARQUIVO_SAIDA = os.path.join(PASTA_COLETAS, "Dados_MT5_Estrangeiro.json")
+
+FUSO_SERVIDOR = ZoneInfo("Europe/Athens")
+FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
+
+# Ativos contínuos (Spot/CFD) que nunca mudam de ticker na IC Markets
+ATIVOS_FIXOS = {
+    "SP500_FUT": "US500",
+    "NASDAQ_FUT": "USTEC",
+    "CRUDE_OIL": "XTIUSD",
+    "GOLD": "XAUUSD",
+    "USD_MXN": "USDMXN",
+}
+
+# Prefixos de contratos futuros que mudam conforme vencimento mensal/trimestral
+PREFIXOS_FUTUROS = {
+    "VIX": "VIX_",
+    "DXY": "DXY_",
+}
+
+# Ordem cronológica dos códigos de meses futuros (CME/ICE)
+ORDEM_MESES_FUTUROS = {
+    "F": 1, "G": 2, "H": 3, "J": 4, "K": 5, "M": 6,
+    "N": 7, "Q": 8, "U": 9, "V": 10, "X": 11, "Z": 12,
+}
+
+
+def converter_tempo_mt5_para_br(timestamp_mt5: int) -> datetime:
+    """Converte o timestamp do servidor (EET: GMT+2/GMT+3) para Brasília (GMT-3)."""
+    dt_ingenuo = datetime.fromtimestamp(timestamp_mt5, tz=timezone.utc).replace(tzinfo=None)
+    return dt_ingenuo.replace(tzinfo=FUSO_SERVIDOR).astimezone(FUSO_BRASILIA)
+
+
+def salvar_json_atomico(caminho: str, dados: dict) -> None:
+    """Grava arquivo temporário e substitui atomicamente para evitar leitura corrompida."""
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    tmp = f"{caminho}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(dados, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, caminho)
+
+
+def _chave_ordenacao_contrato(simbolo: str) -> tuple:
+    """
+    Ordena contratos no padrão PREFIXO_MY (ex: VIX_F7, DXY_H7) por (ano, mês)
+    para escolher o vencimento mais próximo ativo.
+    """
+    try:
+        sufixo = simbolo.split("_", 1)[1]
+        letra_mes = sufixo[0].upper()
+        ano_digito = int(sufixo[1:])
+        return (ano_digito, ORDEM_MESES_FUTUROS.get(letra_mes, 99))
+    except Exception:
+        return (99, 99)
+
+
+def resolver_simbolos_vigentes() -> dict:
+    """
+    Monta o dicionário final {ID_INTERNO: SIMBOLO_MT5}, resolvendo
+    automaticamente os contratos futuros vigentes de VIX e DXY.
+    """
+    mapa_final = dict(ATIVOS_FIXOS)
+    for simbolo in mapa_final.values():
+        mt5.symbol_select(simbolo, True)
+
+    todos_simbolos = mt5.symbols_get() or []
+
+    for id_interno, prefixo in PREFIXOS_FUTUROS.items():
+        candidatos = [
+            s.name for s in todos_simbolos
+            if s.name.upper().startswith(prefixo.upper())
+            and "CFD" not in s.name.upper()
+        ]
+        # Fallback caso todos tenham sufixo _CFD
+        if not candidatos:
+            candidatos = [
+                s.name for s in todos_simbolos
+                if s.name.upper().startswith(prefixo.upper())
+            ]
+
+        candidatos.sort(key=_chave_ordenacao_contrato)
+
+        for cand in candidatos:
+            mt5.symbol_select(cand, True)
+
+        time.sleep(1.0)
+
+        escolhido = None
+        agora_epoch = int(time.time())
+
+        for cand in candidatos:
+            tick = mt5.symbol_info_tick(cand)
+            info = mt5.symbol_info(cand)
+            # Verifica se tem cotação válida e se o contrato não expirou (tick atualizado nos últimos 3 dias)
+            if tick and info and tick.bid > 0:
+                idade_tick = abs(agora_epoch - int(tick.time))
+                if idade_tick < 3 * 86400:
+                    escolhido = cand
+                    break
+
+        if escolhido:
+            mapa_final[id_interno] = escolhido
+        elif candidatos:
+            mapa_final[id_interno] = candidatos[-1]
+
+    return mapa_final
+
+
+def coletar_ciclo(mapa_ativos: dict) -> dict:
+    """Coleta tick e D1 de todos os ativos mapeados e monta o payload padronizado."""
+    agora_br = datetime.now(FUSO_BRASILIA)
+    ativos_coletados = {}
+
+    for id_interno, simbolo in mapa_ativos.items():
+        tick = mt5.symbol_info_tick(simbolo)
+        info = mt5.symbol_info(simbolo)
+        rates_d1 = mt5.copy_rates_from_pos(simbolo, mt5.TIMEFRAME_D1, 0, 2)
+
+        if not tick or not info or tick.bid <= 0:
+            continue
+
+        preco = float(tick.last) if tick.last > 0 else round((tick.bid + tick.ask) / 2, 6)
+
+        fech_ant = float(info.session_close) if info.session_close > 0 else 0.0
+        if fech_ant <= 0 and rates_d1 is not None and len(rates_d1) >= 2:
+            fech_ant = float(rates_d1[-2]["close"])
+
+        variacao_pct = ((preco - fech_ant) / fech_ant * 100.0) if fech_ant > 0 else 0.0
+
+        if rates_d1 is not None and len(rates_d1) >= 1:
+            d1_atual = rates_d1[-1]
+            abertura = float(d1_atual["open"])
+            maxima = float(d1_atual["high"])
+            minima = float(d1_atual["low"])
+        else:
+            abertura = maxima = minima = preco
+
+        hora_tick_br = converter_tempo_mt5_para_br(int(tick.time))
+
+        ativos_coletados[id_interno] = {
+            "id": id_interno,
+            "simbolo_mt5": simbolo,
+            "fonte": "MT5_ICMARKETS",
+            "preco": round(preco, 6),
+            "bid": round(float(tick.bid), 6),
+            "ask": round(float(tick.ask), 6),
+            "open": round(abertura, 6),
+            "high": round(maxima, 6),
+            "low": round(minima, 6),
+            "fechamento_anterior": round(fech_ant, 6),
+            "variacao_pct": round(variacao_pct, 4),
+            "timestamp_tick_br": hora_tick_br.strftime("%Y-%m-%d %H:%M:%S"),
+            "timestamp_epoch": int(hora_tick_br.timestamp()),
+        }
+
+    return {
+        "fonte": "MT5_ICMARKETS_GLOBAL",
+        "atualizado_em_br": agora_br.strftime("%Y-%m-%d %H:%M:%S"),
+        "timestamp_epoch": int(agora_br.timestamp()),
+        "total_ativos": len(ativos_coletados),
+        "ativos": ativos_coletados,
+    }
+
+
+def main():
+    if not mt5.initialize(path=CAMINHO_MT5_GLOBAL):
+        print(f"[ERRO] Falha ao inicializar MT5 Estrangeiro: {mt5.last_error()}")
+        return
+
+    mapa_ativos = resolver_simbolos_vigentes()
+    ultima_resolucao = time.time()
+
+    print(f"[OK] Coletor Estrangeiro iniciado (intervalo: {INTERVALO_COLETA_SEG}s)")
+    print(f"[OK] Contratos mapeados: {mapa_ativos}")
+    print(f"[OK] Gravando em: {ARQUIVO_SAIDA}\n")
+
+    try:
+        while True:
+            if time.time() - ultima_resolucao >= INTERVALO_REVALIDAR_CONTRATOS_SEG:
+                mapa_ativos = resolver_simbolos_vigentes()
+                ultima_resolucao = time.time()
+
+            payload = coletar_ciclo(mapa_ativos)
+            salvar_json_atomico(ARQUIVO_SAIDA, payload)
+            time.sleep(INTERVALO_COLETA_SEG)
+
+    except KeyboardInterrupt:
+        print("\n[INFO] Coletor Estrangeiro encerrado pelo usuário.")
+    finally:
+        mt5.shutdown()
+
+
+if __name__ == "__main__":
+    main()
