@@ -2,10 +2,11 @@
 # config.py — Configuração central do Analisador Financeiro
 # Roadmap A2 | Fase 1 da migração V1 → V2
 # Data: 27/08/2026 | Atualizado 01/09/2026 — FILE_LAST_TICK_CONGELADO (Fase 0)
+# Atualizado 18/12/2026 — Integração MT5 Estrangeiro (IC Markets Global)
 #
 # Única fonte de:
 #   - Caminhos (BASE_DIR, Coletas, nomes de JSON)
-#   - Listas de tickers (TradingView, Finnhub, MT5 B3)
+#   - Listas de tickers (TradingView, Finnhub, MT5 B3, MT5 Estrangeiro)
 #   - Mapeamento de tickers → IDs internos
 #   - Pesos da estimativa de abertura e do NOVO_MOTOR
 #   - Janelas temporais, timeouts, flags de migração
@@ -69,6 +70,7 @@ for _d in (COLETAS_DIR, LOGS_DIR):
 FILE_RAM = COLETAS_DIR / "Coleta_ram.json"
 FILE_UNIFICADO = COLETAS_DIR / "DadosAtivosUnificados.json"
 FILE_MT5_V2 = COLETAS_DIR / "Dados_MT5_v2_2.json"
+FILE_MT5_ESTRANGEIRO = COLETAS_DIR / "Dados_MT5_Estrangeiro.json"
 FILE_VALIDADOS = COLETAS_DIR / "Dados_Validados.json"
 
 # Rotação temporal (12 slots = 60 min, a cada 5 min)
@@ -155,10 +157,11 @@ TIMEOUT_TRADINGVIEW_CALENDARIO = 15
 
 MAX_TENTATIVAS_MT5 = 3
 TICK_STALE_SEG = 120
+MT5_ESTRANGEIRO_STALE_SEG = 30  # Tolerância máxima de idade do JSON estrangeiro (coleta a cada 5s)
 
 
 # ------------------------------------------------------------
-# 6. TICKERS — TRADINGVIEW SCANNER
+# 6. TICKERS — TRADINGVIEW SCANNER (usado também como fallback)
 # ------------------------------------------------------------
 TICKERS_TRADINGVIEW: List[str] = [
     # WIN/WDO NÃO vêm mais do TV — OHLC/last via MT5 (WIN_FUT / WDO_FUT)
@@ -168,8 +171,8 @@ TICKERS_TRADINGVIEW: List[str] = [
     "TVC:VIX",
     "SGX:FEF1!",
     "NYMEX:CL1!",
-    "CME_MINI:ES1!",  # S&P 500 E-mini (preço real do futuro)
-    "CME_MINI:NQ1!",  # Nasdaq 100 E-mini
+    "CME_MINI:ES1!",  # S&P 500 E-mini (fallback caso MT5 estrangeiro offline)
+    "CME_MINI:NQ1!",  # Nasdaq 100 E-mini (fallback)
     "TVC:DXY",
     "FX_IDC:USDMXN",
     "TVC:GOLD",
@@ -253,6 +256,31 @@ ATIVOS_MT5_B3: List[Dict[str, str]] = [
     {"ativo": "WEGE3", "ticker_coleta": "WEGE3", "id_interno": "WEGE3", "categoria": "Ações B3"},
     {"ativo": "BOVA11", "ticker_coleta": "BOVA11", "id_interno": "BOVA11", "categoria": "Ações B3"},
 ]
+
+# ------------------------------------------------------------
+# 8b. TICKERS — MT5 ESTRANGEIRO (IC MARKETS GLOBAL)
+#     Prioritários em tempo real; se offline, cai no TradingView
+# ------------------------------------------------------------
+CAMINHO_MT5_ESTRANGEIRO = r"C:\Program Files\MetaTrader 5 - Global	erminal64.exe"
+SCRIPT_COLETOR_ESTRANGEIRO = BASE_DIR / "Coletor_Estrangeiro_CMvA.py"
+
+IDS_MT5_ESTRANGEIRO: List[str] = [
+    "SP500_FUT",
+    "NASDAQ_FUT",
+    "CRUDE_OIL",
+    "GOLD",
+    "USD_MXN",
+    "VIX",
+    "DXY",
+]
+
+MAPEAMENTO_MT5_ESTRANGEIRO: Dict[str, str] = {
+    "US500": "SP500_FUT",
+    "USTEC": "NASDAQ_FUT",
+    "XTIUSD": "CRUDE_OIL",
+    "XAUUSD": "GOLD",
+    "USDMXN": "USD_MXN",
+}
 
 # ------------------------------------------------------------
 # 9. MAPEAMENTO TICKER BRUTO → ID INTERNO

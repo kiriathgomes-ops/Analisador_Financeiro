@@ -1,6 +1,6 @@
 # ============================================================
 # ARQUIVO: Coletor.py
-# VERSÃO: 2.9.5 (Escrita Atômica + Exportação bid/ask/OHLC)
+# VERSÃO: 2.9.6 (Escrita Atômica + MT5 Estrangeiro IC Markets + Fallback TV)
 # ============================================================
 
 from __future__ import annotations
@@ -24,9 +24,10 @@ from urllib3.util.retry import Retry
 
 from config import (
     BASE_DIR, COLETAS_DIR, ARQUIVOS_ROM, FILE_ROM0, FILE_RAM, FILE_UNIFICADO,
-    FILE_MT5_V2, FILE_LAST_TICK_CONGELADO, FINNHUB_API_KEY, TICKERS_TRADINGVIEW,
-    ATIVOS_FINNHUB, ATIVOS_MT5_B3, MAPEAMENTO_TICKERS, TIMEOUT_TRADINGVIEW,
-    TIMEOUT_FINNHUB, TIMEOUT_BACEN, esta_na_janela_ajuste, esta_fora_do_pregao,
+    FILE_MT5_V2, FILE_MT5_ESTRANGEIRO, FILE_LAST_TICK_CONGELADO, FINNHUB_API_KEY,
+    TICKERS_TRADINGVIEW, ATIVOS_FINNHUB, ATIVOS_MT5_B3, MAPEAMENTO_TICKERS,
+    TIMEOUT_TRADINGVIEW, TIMEOUT_FINNHUB, TIMEOUT_BACEN, MT5_ESTRANGEIRO_STALE_SEG,
+    esta_na_janela_ajuste, esta_fora_do_pregao,
     JANELA_AJUSTE_INICIO, JANELA_AJUSTE_FIM,
 )
 
@@ -39,6 +40,7 @@ FILE_ROM0 = str(FILE_ROM0)
 FILE_RAM = str(FILE_RAM)
 FILE_UNIFICADO = str(FILE_UNIFICADO)
 FILE_MT5_V2 = str(FILE_MT5_V2)
+FILE_MT5_ESTRANGEIRO = str(FILE_MT5_ESTRANGEIRO)
 FILE_LAST_TICK_CONGELADO = str(FILE_LAST_TICK_CONGELADO)
 
 for _cfg in ATIVOS_FINNHUB + ATIVOS_MT5_B3:
@@ -96,12 +98,12 @@ def capturar_last_do_mt5() -> dict:
             print(f"[AVISO] Falha ao ler Dados_MT5_v2_2.json: {e}")
     return resultado
 
+
 def _coletar_tv_adr(ticker_tv: str) -> Optional[Dict[str, Any]]:
     url = (
         "https://scanner.tradingview." + "com/symbol?"
         f"symbol={ticker_tv}&fields=close,change,premarket_close,premarket_change,postmarket_close,postmarket_change,volume,premarket_volume"
     )
-
 
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -114,7 +116,6 @@ def _coletar_tv_adr(ticker_tv: str) -> Optional[Dict[str, Any]]:
         pre_change = res.get("premarket_change")
         post_close = res.get("postmarket_close")
         post_change = res.get("postmarket_change")
-
 
         agora = datetime.now().time()
         change_daily = float(change_val) if change_val is not None else 0.0
@@ -143,7 +144,6 @@ def _coletar_tv_adr(ticker_tv: str) -> Optional[Dict[str, Any]]:
 
         if tipo != "REGULAR":
             print(f"      [TV] {ticker_tv}: {tipo} ({final_change:+.2f}% | Diário: {change_daily:+.2f}%)")
-
 
         return {
             "c": float(final_close), "d": 0.0, "dp": float(final_change), "pc": 0.0, "t": 0,
@@ -267,6 +267,80 @@ def coletar_mt5_acoes_b3(mt5_ja_inicializado: bool = False) -> List[Dict[str, An
     return resultados
 
 
+def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
+    """
+    Lê Dados_MT5_Estrangeiro.json gerado pelo daemon Coletor_Estrangeiro_CMvA.py.
+    Valida se o arquivo está fresco (<= MT5_ESTRANGEIRO_STALE_SEG) usando mtime do SO
+    para evitar problemas de fuso/clock. Retorna itens no formato padrão do pipeline
+    usando o ID interno como 'ativo' para substituir os equivalentes do TradingView.
+    """
+    if not os.path.exists(FILE_MT5_ESTRANGEIRO):
+        return []
+
+    try:
+        idade_arq = time.time() - os.path.getmtime(FILE_MT5_ESTRANGEIRO)
+        if idade_arq > MT5_ESTRANGEIRO_STALE_SEG:
+            logger.warning(
+                "[COLETOR] Dados_MT5_Estrangeiro.json desatualizado (%.1fs > %ss). Acionando fallback TV.",
+                idade_arq,
+                MT5_ESTRANGEIRO_STALE_SEG,
+            )
+            return []
+
+        with open(FILE_MT5_ESTRANGEIRO, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+
+        ativos_dict = payload.get("ativos") or {}
+        if not ativos_dict:
+            return []
+
+        resultados: List[Dict[str, Any]] = []
+        ts_atualizacao = payload.get("atualizado_em_br") or datetime.now().isoformat()
+
+        for id_interno, info in ativos_dict.items():
+            preco = float(info.get("preco") or 0.0)
+            if preco <= 0:
+                continue
+
+            fech_ant = float(info.get("fechamento_anterior") or 0.0)
+            var_pct = float(info.get("variacao_pct") or 0.0)
+            bid = info.get("bid")
+            ask = info.get("ask")
+            op = info.get("open")
+            hi = info.get("high")
+            lo = info.get("low")
+            simbolo_mt5 = info.get("simbolo_mt5") or id_interno
+
+            resultados.append({
+                "ativo": id_interno,
+                "fonte": f"MT5_ICMARKETS({simbolo_mt5})",
+                "timestamp": info.get("timestamp_tick_br") or ts_atualizacao,
+                "status": "OK",
+                "dados_reais": {
+                    "close": preco,
+                    "open": float(op) if op is not None else None,
+                    "high": float(hi) if hi is not None else None,
+                    "low": float(lo) if lo is not None else None,
+                    "change_percent": round(var_pct, 4),
+                    "volume": None,
+                    "var_abs": round(preco - fech_ant, 6) if fech_ant > 0 else 0.0,
+                    "fechamento_anterior": fech_ant if fech_ant > 0 else None,
+                    "change_daily": round(var_pct, 4),
+                    "premarket_change": None,
+                    "premarket_close": None,
+                    "bid": float(bid) if bid is not None else None,
+                    "ask": float(ask) if ask is not None else None,
+                },
+            })
+
+        if resultados:
+            print(f"   ✅ MT5 Estrangeiro OK: {len(resultados)} ativos ao vivo ({', '.join(r['ativo'] for r in resultados)})")
+        return resultados
+    except Exception as e:
+        logger.warning("[COLETOR] Falha ao ler Dados_MT5_Estrangeiro.json: %s", e)
+        return []
+
+
 def _fetch_url_com_retry(url: str, ctx=None, data: bytes = None, tentativas: int = 3, timeout: int = 10, headers: dict = None) -> bytes:
     headers = headers or {"User-Agent": "Mozilla/5.0"}
     for tent in range(1, tentativas + 1):
@@ -283,6 +357,7 @@ def _fetch_url_com_retry(url: str, ctx=None, data: bytes = None, tentativas: int
                 raise e
             time.sleep(2 ** (tent - 1))
     return b""
+
 
 def coletar_bacen_ptax():
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -437,7 +512,6 @@ def coletar_ajuste_oficial(silencioso: bool = False) -> List[dict]:
 def coletar_tradingview() -> List[dict]:
     url = "https://scanner.tradingview." + "com/global/scan"
 
-
     timestamp = datetime.now().isoformat()
     try:
         data = json.dumps({"symbols": {"tickers": TICKERS_TRADINGVIEW}, "columns": ["close", "open", "high", "low", "change", "volume"]}).encode("utf-8")
@@ -462,7 +536,9 @@ def coletar_tradingview() -> List[dict]:
         logger.warning("[COLETOR] Falha em coletar_tradingview: %s", e)
         return []
 
+
 INTERVALO_ROTACAO_SEGUNDOS = 120  # Rotaciona a fila ROM-1..ROM-11 a cada 2 minutos
+
 
 def executar_rotacao_memoria(is_ram_mode: bool = False) -> str:
     if is_ram_mode:
@@ -489,7 +565,6 @@ def executar_rotacao_memoria(is_ram_mode: bool = False) -> str:
                     shutil.copy2(origem, destino)
 
     return alvo_rom_0
-
 
 
 def gerar_arquivo_unificado(coletas: List[dict]) -> None:
@@ -533,6 +608,8 @@ def gerar_arquivo_unificado(coletas: List[dict]) -> None:
         }
     _salvar_json_atomico(FILE_UNIFICADO, {"metadata": {"timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "total_ativos": len(ativos_map)}, "ativos": ativos_map})
     print(f"✅ Unificado: {FILE_UNIFICADO}")
+
+
 def _montar_win_wdo_mt5(coletas: List[dict]) -> bool:
     mt5_json = {}
     if os.path.exists(FILE_MT5_V2):
@@ -734,6 +811,16 @@ def executar_pipeline_coleta() -> None:
         coletas.extend(ajustes_tv)
     coletas.extend([ptax] + tv_dados + finnhub_dados)
 
+    # Substitui indicadores globais com delay do TV pelos dados ao vivo do MT5 Estrangeiro
+    estrangeiro_lista = coletar_mt5_estrangeiro()
+    if estrangeiro_lista:
+        ids_substituidos = {d["ativo"] for d in estrangeiro_lista}
+        coletas = [
+            x for x in coletas
+            if MAPEAMENTO_TICKERS.get(x.get("ativo"), x.get("ativo")) not in ids_substituidos
+        ]
+        coletas.extend(estrangeiro_lista)
+
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Coletando MT5 (WIN_FUT sempre)...")
     mt5_sessao_aberta = False
     try:
@@ -750,13 +837,11 @@ def executar_pipeline_coleta() -> None:
             mt5.shutdown()
             print("🔌 MT5 desconectado (ciclo unificado).")
 
-
     di1_mt5_lista = coletar_di1_mt5()
     if di1_mt5_lista:
         ativos_di_substituidos = {d["ativo"] for d in di1_mt5_lista}
         coletas = [x for x in coletas if x.get("ativo") not in ativos_di_substituidos]
         coletas.extend(di1_mt5_lista)
-
 
     _montar_win_wdo_mt5(coletas)
 
@@ -780,12 +865,11 @@ def executar_pipeline_coleta() -> None:
     except Exception as e:
         logger.warning("[COLETOR] Falha ao executar Validador: %s", e)
 
-
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Coleta OK | {len(coletas)} itens | {'FORA' if esta_fora_do_pregao() else 'DENTRO'} do pregão")
 
 
 if __name__ == "__main__":
     print("=" * 60)
-    print(" COLETOR TURBO v2.9.5 — Escrita Atômica + Sessão Inteligente")
+    print(" COLETOR TURBO v2.9.6 — Escrita Atômica + MT5 Estrangeiro")
     print("=" * 60)
     executar_pipeline_coleta()
