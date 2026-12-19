@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import math
 import os
 from datetime import datetime
 
@@ -17,6 +19,8 @@ from config import (
     FILE_VALIDADOS,
     MAPEAMENTO_TICKERS,
 )
+
+logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------
 # CAMINHOS
@@ -29,11 +33,12 @@ FILE_OUTPUT = FILE_VALIDADOS
 # HELPERS
 # ------------------------------------------------------------
 def _to_float_safe(valor, default=None):
-    """Converte para float, preservando None quando inválido."""
-    if valor is None:
+    """Converte para float finito, preservando None quando inválido."""
+    if valor is None or isinstance(valor, bool):
         return default
     try:
-        return float(valor)
+        num = float(valor)
+        return num if math.isfinite(num) else default
     except (TypeError, ValueError):
         return default
 
@@ -47,13 +52,12 @@ def validar_item(item: dict):
     dados = item.get("dados_reais")
 
     _status_ok = isinstance(status_fonte, str) and status_fonte.startswith("OK")
-    if not _status_ok or not dados:
+    if not _status_ok or not isinstance(dados, dict) or not dados:
         return False, f"Status de coleta inválido: {status_fonte}", None
 
-    close = dados.get("close")
-
-    if close is None or not isinstance(close, (int, float)) or close <= 0:
-        return False, f"Preço/Taxa de fechamento inválido ou zerado: {close}", None
+    close = _to_float_safe(dados.get("close"))
+    if close is None or close <= 0:
+        return False, f"Preço/Taxa de fechamento inválido ou zerado: {dados.get('close')}", None
 
     nome_padronizado = MAPEAMENTO_TICKERS.get(ativo_raw, ativo_raw)
 
@@ -79,6 +83,8 @@ def validar_item(item: dict):
             dados_sanitizados[chave_extra] = _to_float_safe(dados[chave_extra])
 
     return True, "Aprovado", dados_sanitizados
+
+
 # ------------------------------------------------------------
 # ORQUESTRAÇÃO
 # ------------------------------------------------------------
@@ -89,8 +95,13 @@ def executar_validacao() -> bool:
 
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Lendo {FILE_INPUT.name}...")
 
-    with open(FILE_INPUT, "r", encoding="utf-8") as f:
-        coleta = json.load(f)
+    try:
+        with open(FILE_INPUT, "r", encoding="utf-8") as f:
+            coleta = json.load(f)
+    except Exception as e:
+        logger.warning("[VALIDADOR] Falha ao ler %s: %s", FILE_INPUT, e)
+        print(f"[ERRO] Falha ao ler {FILE_INPUT.name}: {e}")
+        return False
 
     itens = coleta.get("coletas", [])
     aprovados = []
@@ -125,10 +136,15 @@ def executar_validacao() -> bool:
         "relatorio_rejeicoes": rejeitados,
     }
 
-    tmp_output = f"{FILE_OUTPUT}.tmp"
-    with open(tmp_output, "w", encoding="utf-8") as f:
-        json.dump(saida, f, indent=2, ensure_ascii=False)
-    os.replace(tmp_output, FILE_OUTPUT)
+    tmp_output = f"{os.fspath(FILE_OUTPUT)}.{os.getpid()}.tmp"
+    try:
+        with open(tmp_output, "w", encoding="utf-8") as f:
+            json.dump(saida, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_output, FILE_OUTPUT)
+    except Exception as e:
+        logger.warning("[VALIDADOR] Falha ao gravar %s: %s", FILE_OUTPUT, e)
+        print(f"[ERRO] Falha ao gravar {FILE_OUTPUT.name}: {e}")
+        return False
 
     print(f"[{datetime.now().strftime('%H:%M:%S')}] Validação concluída!")
     print(f"Aprovados: {len(aprovados)}/{len(itens)} | Arquivo gerado: {FILE_OUTPUT.name}\n")

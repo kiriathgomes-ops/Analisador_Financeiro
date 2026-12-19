@@ -17,6 +17,12 @@ from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
+try:
+    from config import CAMINHO_MT5_GENIAL
+except Exception:
+    CAMINHO_MT5_GENIAL = r"C:\Program Files\Genial Investimentos MetaTrader 5\terminal64.exe"
+    logger.warning("[MT5] Fallback CAMINHO_MT5_GENIAL usado por falha ao importar config.py")
+
 # ================================================================
 # CONFIGURAÇÃO
 # ================================================================
@@ -69,7 +75,7 @@ def conectar_mt5():
     print("🚀 INICIANDO COLETOR MT5 v2.2")
     print("=" * 70)
 
-    if not mt5.initialize():
+    if not mt5.initialize(path=CAMINHO_MT5_GENIAL):
         print()
         print("❌ FALHA AO INICIALIZAR MT5")
         print("Erro:", mt5.last_error())
@@ -166,7 +172,7 @@ def obter_contratos(prefixo):
             volume = bid = ask = last = 0.0
 
         session_volume = float(getattr(s, "session_volume", 0) or 0)
-        prev_close_val = float(getattr(s, "session_close", 0) or 0)  # <-- ADICIONAR ESTA LINHA
+        prev_close_val = float(getattr(s, "session_close", 0) or 0)
 
         return {
             "nome": nome,
@@ -177,7 +183,7 @@ def obter_contratos(prefixo):
             "bid": bid,
             "ask": ask,
             "last": last,
-            "prev_close": prev_close_val   # <-- ADICIONAR ESTA LINHA
+            "prev_close": prev_close_val
         }
 
     contratos = []
@@ -374,12 +380,12 @@ def obter_preco_teorico(nome):
         if valor is None:
             return None
         valor = float(valor)
-        
-        # BUGFIX: Genial envia -9.223372036854776e+16 (INT64_MIN) 
+
+        # BUGFIX: Genial envia -9.223372036854776e+16 (INT64_MIN)
         # como sentinela para "sem dado". Ignoramos valores negativos.
         if valor <= 0 or valor > 9999999:
             return None
-            
+
         return valor
     except Exception as e:
         logger.warning(
@@ -478,7 +484,7 @@ def coletar_ativo(nome_ativo, configuracao):
     ask = float(getattr(tick, "ask", 0) or 0)
     last = float(getattr(tick, "last", 0) or 0)
     volume = float(getattr(tick, "volume", 0) or 0)
-    
+
     spread = None
     if bid > 0 and ask > 0:
         spread = ask - bid
@@ -551,7 +557,7 @@ def coletar_ativo(nome_ativo, configuracao):
             "bid": c["bid"],
             "ask": c["ask"],
             "last": c["last"],
-            "prev_close": c.get("prev_close")  # <-- ADICIONAR ESTA LINHA
+            "prev_close": c.get("prev_close")
         })
 
     dados = {
@@ -679,7 +685,7 @@ def _rotacionar_historico():
         print(f"[ROTACAO] Aviso: falha geral: {e}")
 
 def _escrever_json_atomico(caminho: str, dados: dict) -> None:
-    caminho_tmp = f"{caminho}.tmp"
+    caminho_tmp = f"{caminho}.{os.getpid()}.tmp"
     with open(caminho_tmp, "w", encoding="utf-8") as arquivo:
         json.dump(dados, arquivo, ensure_ascii=False, indent=4)
     os.replace(caminho_tmp, caminho)
@@ -698,7 +704,6 @@ def salvar_json(dados):
     return arquivo_historico
 
 
-
 # ================================================================
 # FUNÇÃO PARA INTEGRAÇÃO COM O PIPELINE (Coletor.py)
 # ================================================================
@@ -713,25 +718,25 @@ def executar_coleta_mt5_v2(manter_aberto: bool = False):
             "status": "OFFLINE",
         }
 
+    dados = {
+        "versao_coletor": "2.2",
+        "timestamp": agora(),
+        "mt5": {
+            "conectado": True,
+            "versao": mt5.version()
+        },
+        "ativos": {},
+        "status": "OK"
+    }
+
     try:
-        timestamp = agora()
+        timestamp = dados["timestamp"]
 
         print()
         print("=" * 70)
         print("📊 COLETOR MT5 v2.2 (integração pipeline)")
         print("=" * 70)
         print(f"🕒 Coleta: {timestamp}")
-
-        dados = {
-            "versao_coletor": "2.2",
-            "timestamp": timestamp,
-            "mt5": {
-                "conectado": True,
-                "versao": mt5.version()
-            },
-            "ativos": {},
-            "status": "OK"
-        }
 
         for nome_ativo, configuracao in ATIVOS.items():
             print(f"\n➡️  Coletando {nome_ativo} ({configuracao['descricao']})...")
@@ -755,7 +760,18 @@ def executar_coleta_mt5_v2(manter_aberto: bool = False):
         print()
         print("❌ ERRO DURANTE A COLETA v2.2")
         print(f"   {erro}")
-        return None
+        try:
+            versao_mt5 = mt5.version()
+        except Exception:
+            versao_mt5 = None
+        return {
+            "versao_coletor": "2.2",
+            "timestamp": agora(),
+            "mt5": {"conectado": True, "versao": versao_mt5},
+            "ativos": dados.get("ativos", {}),
+            "status": "ERRO",
+            "erro": str(erro),
+        }
 
     finally:
         if not manter_aberto:

@@ -1,20 +1,27 @@
-import os
 import json
+import logging
+import os
 import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 import MetaTrader5 as mt5
 
+logger = logging.getLogger(__name__)
+
 # ==============================================================================
 # CONFIGURAÇÕES GERAIS
 # ==============================================================================
-CAMINHO_MT5_GLOBAL = r"C:\Program Files\MetaTrader 5 - Global\terminal64.exe"
-INTERVALO_COLETA_SEG = 5.0
-INTERVALO_REVALIDAR_CONTRATOS_SEG = 3600  # Revalida vencimentos VIX/DXY a cada 1h
-
 PASTA_BASE = os.path.dirname(os.path.abspath(__file__))
 PASTA_COLETAS = os.path.join(PASTA_BASE, "Coletas")
-ARQUIVO_SAIDA = os.path.join(PASTA_COLETAS, "Dados_MT5_Estrangeiro.json")
+
+try:
+    from config import CAMINHO_MT5_ESTRANGEIRO as CAMINHO_MT5_GLOBAL
+    from config import FILE_MT5_ESTRANGEIRO as _FILE_MT5_ESTRANGEIRO
+    ARQUIVO_SAIDA = os.fspath(_FILE_MT5_ESTRANGEIRO)
+except Exception as e:
+    logger.warning("[ESTRANGEIRO] Fallback de config.py aplicado: %s", e)
+    CAMINHO_MT5_GLOBAL = r"C:\Program Files\MetaTrader 5 - Global\terminal64.exe"
+    ARQUIVO_SAIDA = os.path.join(PASTA_COLETAS, "Dados_MT5_Estrangeiro.json")
 
 FUSO_SERVIDOR = ZoneInfo("Europe/Athens")
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -48,9 +55,9 @@ def converter_tempo_mt5_para_br(timestamp_mt5: int) -> datetime:
 
 
 def salvar_json_atomico(caminho: str, dados: dict) -> None:
-    """Grava arquivo temporário e substitui atomicamente para evitar leitura corrompida."""
+    """Grava arquivo temporário com PID e substitui atomicamente para evitar leitura corrompida."""
     os.makedirs(os.path.dirname(caminho), exist_ok=True)
-    tmp = f"{caminho}.tmp"
+    tmp = f"{caminho}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(dados, f, ensure_ascii=False, indent=2)
     os.replace(tmp, caminho)
@@ -178,32 +185,34 @@ def coletar_ciclo(mapa_ativos: dict) -> dict:
     }
 
 
-def main():
+def executar_coleta_estrangeiro(manter_aberto: bool = False) -> dict | None:
+    """Executa exatamente 1 ciclo de coleta do MT5 Estrangeiro e grava o JSON."""
     if not mt5.initialize(path=CAMINHO_MT5_GLOBAL):
         print(f"[ERRO] Falha ao inicializar MT5 Estrangeiro: {mt5.last_error()}")
-        return
-
-    mapa_ativos = resolver_simbolos_vigentes()
-    ultima_resolucao = time.time()
-
-    print(f"[OK] Coletor Estrangeiro iniciado (intervalo: {INTERVALO_COLETA_SEG}s)")
-    print(f"[OK] Contratos mapeados: {mapa_ativos}")
-    print(f"[OK] Gravando em: {ARQUIVO_SAIDA}\n")
+        return None
 
     try:
-        while True:
-            if time.time() - ultima_resolucao >= INTERVALO_REVALIDAR_CONTRATOS_SEG:
-                mapa_ativos = resolver_simbolos_vigentes()
-                ultima_resolucao = time.time()
+        mapa_ativos = resolver_simbolos_vigentes()
+        payload = coletar_ciclo(mapa_ativos)
+        salvar_json_atomico(ARQUIVO_SAIDA, payload)
 
-            payload = coletar_ciclo(mapa_ativos)
-            salvar_json_atomico(ARQUIVO_SAIDA, payload)
-            time.sleep(INTERVALO_COLETA_SEG)
+        print(f"[OK] Contratos mapeados: {mapa_ativos}")
+        print(f"[OK] Gravando em: {ARQUIVO_SAIDA}")
+        print(f"[OK] Coleta concluída ({payload['total_ativos']} ativos) em {payload['atualizado_em_br']}")
+        return payload
 
-    except KeyboardInterrupt:
-        print("\n[INFO] Coletor Estrangeiro encerrado pelo usuário.")
+    except Exception as e:
+        logger.warning("[ESTRANGEIRO] Falha na coleta: %s", e)
+        print(f"[AVISO] Falha na coleta: {e}")
+        return None
+
     finally:
-        mt5.shutdown()
+        if not manter_aberto:
+            mt5.shutdown()
+
+
+def main():
+    executar_coleta_estrangeiro()
 
 
 if __name__ == "__main__":

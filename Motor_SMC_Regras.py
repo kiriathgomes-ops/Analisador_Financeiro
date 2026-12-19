@@ -3,11 +3,12 @@
 """
 Motor_SMC_Regras.py
 ===================
-Motor de regras SMC/ICT SEM IA — Versão 3.4 (Blindagem de Logs)
+Motor de regras SMC/ICT SEM IA — Versão 3.5 (Timezone + Contrato Vigente + Escrita Atômica)
 
-Mudanças v3.4:
-  - Substituição dos `except: pass` por logs de aviso (`logger.warning`).
-  - Mantida a lógica v3.3 (Stale Detection) e v3.2 (R:R 1:1.5).
+Mudanças v3.5:
+  - Correção do fuso em carregar_mt5 (astimezone(BRT) em vez de replace).
+  - Priorização do contrato_principal (ex.: WING27) de Dados_MT5_v2_2.json em _candidatos_simbolo.
+  - Gravação atômica com PID em salvar_resultado e guarda de finitude em _to_float.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import sys
 from dataclasses import asdict, dataclass, field
@@ -25,7 +27,6 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-# ✅ FIX: Log de erro em vez de pass
 if sys.platform == "win32":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -53,8 +54,6 @@ HISTORICO_SMC_DIR = COLETAS_DIR / "Historico_SMC"
 METRICAS_FILE = COLETAS_DIR / "Metricas_Calculadas.json"
 
 BRT = timezone(timedelta(hours=-3))
-
-# v3.3: idade máxima do último candle antes de marcar stale
 STALE_IDADE_MAX_MIN = 15.0
 
 
@@ -106,10 +105,7 @@ class ConfigSMC:
     stop_atr_mult: float = 0.8
     stop_atr_period: int = 20
 
-    # v3.2 — R:R mínimo
     rr_minimo: float = 1.5
-
-    # v3.3 — stale detection
     stale_idade_max_min: float = 15.0
 
 
@@ -168,9 +164,10 @@ class EventoEstrutura:
 
 def _to_float(v: Any, default: float = 0.0) -> float:
     try:
-        if v is None:
+        if v is None or isinstance(v, bool):
             return default
-        return float(v)
+        num = float(v)
+        return num if math.isfinite(num) else default
     except (TypeError, ValueError):
         return default
 
@@ -830,7 +827,7 @@ def analisar_smc(dados_candles: Any, ativo: str = "WIN", timeframe: str = "5m", 
         "entrada_sugerida": entrada, "stop_sugerido": stop, "alvos": alvos,
         "metadados": {
             "n_candles": len(candles), "n_swings": len(swings), "n_fvgs_abertos": len(fvgs_abertos), "n_obs": len(obs),
-            "filtro_volume_real_aplicado": True, "versao_motor": "3.4",
+            "filtro_volume_real_aplicado": True, "versao_motor": "3.5",
             "rr_minimo_aplicado": config.rr_minimo,
             "stale_idade_max_min": config.stale_idade_max_min,
             "stale": stale,
@@ -849,18 +846,36 @@ def analisar_smc(dados_candles: Any, ativo: str = "WIN", timeframe: str = "5m", 
 def salvar_resultado(resultado: Dict[str, Any], caminho: Optional[Path] = None, guardar_historico: bool = False) -> Path:
     caminho = caminho or ARQUIVO_SAIDA
     caminho.parent.mkdir(parents=True, exist_ok=True)
-    with open(caminho, "w", encoding="utf-8") as f:
+    tmp = caminho.with_name(f"{caminho.name}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(resultado, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, caminho)
     if guardar_historico:
         try:
             HISTORICO_SMC_DIR.mkdir(parents=True, exist_ok=True)
             ts = datetime.now(BRT).strftime("%Y%m%d_%H%M%S")
             hist = HISTORICO_SMC_DIR / f"SMC_{ts}.json"
-            with open(hist, "w", encoding="utf-8") as f:
+            tmp_hist = hist.with_name(f"{hist.name}.{os.getpid()}.tmp")
+            with open(tmp_hist, "w", encoding="utf-8") as f:
                 json.dump(resultado, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_hist, hist)
         except Exception as e:
             logger.warning(f"Falha ao salvar histórico SMC: {e}")
     return caminho
+
+
+def _contrato_vigente_mt5() -> Optional[str]:
+    if not FILE_MT5_DADOS.exists():
+        return None
+    try:
+        with open(FILE_MT5_DADOS, "r", encoding="utf-8") as f:
+            dados = json.load(f)
+        contrato = ((dados.get("ativos") or {}).get("WIN") or {}).get("contrato_principal")
+        if contrato and str(contrato).strip():
+            return str(contrato).strip().upper()
+    except Exception as e:
+        logger.warning(f"Falha ao ler contrato vigente de {FILE_MT5_DADOS}: {e}")
+    return None
 
 
 def _candidatos_simbolo(symbol: str) -> List[str]:
@@ -871,6 +886,10 @@ def _candidatos_simbolo(symbol: str) -> List[str]:
         if x and x not in candidatos:
             candidatos.append(x)
 
+    if s.startswith("WIN") or s in ("", "WIN", "WIN$"):
+        vigente = _contrato_vigente_mt5()
+        if vigente:
+            add(vigente)
     add(symbol)
     add(s)
     if s.startswith("WIN") or s in ("", "WIN", "WIN$"):
@@ -913,24 +932,31 @@ def carregar_mt5(symbol: str = "WIN$", timeframe_min: int = 5, qtd: int = 2000, 
         v_real = 0.0
         try:
             if "real_volume" in r.dtype.names:
-                v_real = float(r["real_volume"])
+                v_real = _to_float(r["real_volume"], 0.0)
         except Exception as e:
             logger.warning(f"Falha ao ler real_volume: {e}")
         if v_real <= 0:
             try:
                 if "tick_volume" in r.dtype.names:
-                    v_real = float(r["tick_volume"])
+                    v_real = _to_float(r["tick_volume"], 0.0)
             except Exception as e:
                 logger.warning(f"Falha ao ler tick_volume: {e}")
-        dt_brt = datetime.fromtimestamp(r["time"], tz=timezone.utc).replace(tzinfo=BRT)
-        out.append({"time": dt_brt.isoformat(), "open": float(r["open"]), "high": float(r["high"]), "low": float(r["low"]), "close": float(r["close"]), "volume": v_real})
+        dt_brt = datetime.fromtimestamp(r["time"], tz=timezone.utc).astimezone(BRT)
+        out.append({
+            "time": dt_brt.isoformat(),
+            "open": _to_float(r["open"], 0.0),
+            "high": _to_float(r["high"], 0.0),
+            "low": _to_float(r["low"], 0.0),
+            "close": _to_float(r["close"], 0.0),
+            "volume": v_real,
+        })
     mt5.shutdown()
     return out, simbolo_ok
 
 
 def main():
     parser = argparse.ArgumentParser(description="Motor SMC/ICT — análise de candles")
-    parser.add_argument("--ativo", default="WIN$", help="Símbolo MT5 (ex: WIN$, WDO$)")
+    parser.add_argument("--ativo", default="WIN$", help="Símbolo MT5 (ex: WING27, WIN$, WDO$)")
     parser.add_argument("--tf", type=int, default=5, help="Timeframe em minutos (1, 5, 15)")
     parser.add_argument("--qtd", type=int, default=2000, help="Quantidade de candles")
     parser.add_argument("--historico", action="store_true", help="Salva cópia em Historico_SMC/")

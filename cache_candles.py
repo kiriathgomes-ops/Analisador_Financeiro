@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import shutil
 import sys
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent
 CACHE_DIR = BASE_DIR / "Coletas" / "cache"
 ARQUIVO_DIR = CACHE_DIR / "_arquivo"
+FILE_MT5_V2 = BASE_DIR / "Coletas" / "Dados_MT5_v2_2.json"
 
 BRT = timezone(timedelta(hours=-3))
 MAX_CACHE_POR_TF = 1500
@@ -49,9 +51,22 @@ if sys.platform == "win32":
         logger.warning("[CACHE] stdout.reconfigure indisponivel: %s", e)
 
 
+def _inicializar_mt5(mt5_mod) -> bool:
+    if mt5_mod.initialize():
+        return True
+    try:
+        from config import CAMINHO_MT5_GENIAL
+        if CAMINHO_MT5_GENIAL and os.path.exists(CAMINHO_MT5_GENIAL):
+            if mt5_mod.initialize(path=CAMINHO_MT5_GENIAL):
+                return True
+    except Exception as e:
+        logger.warning("[CACHE] Falha ao inicializar MT5 via CAMINHO_MT5_GENIAL: %s", e)
+    return False
+
+
 def _rate_para_dict(rate) -> Dict[str, Any]:
     try:
-        dt_brt = datetime.fromtimestamp(rate["time"], tz=timezone.utc).replace(tzinfo=BRT)
+        dt_brt = datetime.fromtimestamp(rate["time"], tz=timezone.utc).astimezone(BRT)
     except Exception as e:
         logger.warning("[CACHE] Falha convertendo time do rate: %s", e)
         dt_brt = datetime.now(BRT)
@@ -79,6 +94,50 @@ def _rate_para_dict(rate) -> Dict[str, Any]:
     }
 
 
+def _contrato_vigente_json() -> Optional[str]:
+    if not FILE_MT5_V2.exists():
+        return None
+    try:
+        with open(FILE_MT5_V2, "r", encoding="utf-8") as f:
+            dados = json.load(f)
+        contrato = ((dados.get("ativos") or {}).get("WIN") or {}).get("contrato_principal")
+        if contrato and str(contrato).strip():
+            return str(contrato).strip().upper()
+    except Exception as e:
+        logger.warning("[CACHE] Falha lendo contrato vigente de %s: %s", FILE_MT5_V2.name, e)
+    return None
+
+
+def _candidatos_simbolo(symbol: str) -> List[str]:
+    s = (symbol or "").strip().upper()
+    candidatos: List[str] = []
+
+    def add(x: str):
+        if x and x not in candidatos:
+            candidatos.append(x)
+
+    add(symbol)
+    add(s)
+    if s.startswith("WIN") or s in ("", "WIN", "WIN$"):
+        vigente = _contrato_vigente_json()
+        if vigente:
+            add(vigente)
+        for c in ("WIN$", "WIN$N", "WIN@N", "WIN", "WINc"):
+            add(c)
+    return candidatos
+
+
+def _resolver_simbolo_mt5(mt5_mod, symbol: str) -> Tuple[Optional[str], Optional[Any]]:
+    for sym in _candidatos_simbolo(symbol):
+        info = mt5_mod.symbol_info(sym)
+        if info is None:
+            continue
+        if not info.visible:
+            mt5_mod.symbol_select(sym, True)
+        return sym, info
+    return None, None
+
+
 def _resolver_contrato_real(symbol: str) -> str:
     import MetaTrader5 as mt5
     info = mt5.symbol_info(symbol)
@@ -95,6 +154,34 @@ def _base_symbol(contrato: str) -> str:
 
 def _cache_path(contrato: str, tf_min: int) -> Path:
     return CACHE_DIR / f"candles_{contrato}_{tf_min}m.json"
+
+
+def _ler_cache_fallback(symbol: str, tf_min: int, qtd: int) -> Tuple[List[Dict[str, Any]], str]:
+    """Fallback para cache local quando o símbolo não está disponível no MT5."""
+    candidatos_contrato = []
+    vigente = _contrato_vigente_json()
+    for c in (vigente, _base_symbol((symbol or "").upper()), (symbol or "").upper()):
+        if c and c not in candidatos_contrato:
+            candidatos_contrato.append(c)
+
+    for contrato in candidatos_contrato:
+        p = _cache_path(contrato, tf_min)
+        cache = _ler_cache(p)
+        candles = (cache or {}).get("candles") or []
+        if candles:
+            logger.warning("[CACHE] Usando cache em disco para %s %dm (%d candles)", contrato, tf_min, len(candles))
+            return candles[-qtd:] if len(candles) > qtd else candles, contrato
+
+    if CACHE_DIR.exists():
+        for p in sorted(CACHE_DIR.glob(f"candles_WIN*_{tf_min}m.json"), key=lambda x: x.stat().st_mtime, reverse=True):
+            cache = _ler_cache(p)
+            candles = (cache or {}).get("candles") or []
+            if candles:
+                contrato = str((cache or {}).get("simbolo") or p.stem)
+                logger.warning("[CACHE] Usando fallback de cache %s (%d candles)", p.name, len(candles))
+                return candles[-qtd:] if len(candles) > qtd else candles, contrato
+
+    return [], symbol
 
 
 def _ler_cache(path: Path) -> Optional[Dict[str, Any]]:
@@ -118,10 +205,10 @@ def _salvar_cache(path: Path, contrato: str, tf_min: int, candles: List[Dict]) -
         "total_candles": len(candles),
         "candles": candles,
     }
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
-    tmp.replace(path)
+    os.replace(tmp, path)
 
 
 def _merge_candles(antigos: List[Dict], novos: List[Dict]) -> List[Dict]:
@@ -141,7 +228,6 @@ def _detectar_gaps(candles: List[Dict], tf_min: int) -> List[float]:
         return []
 
     gaps = []
-    # Tolerancia: 2x o TF (pega faltando 1 candle)
     tol = max(tf_min * 2, GAP_MIN_PERMITIDO_MIN)
 
     for i in range(1, len(candles)):
@@ -159,7 +245,6 @@ def _detectar_gaps(candles: List[Dict], tf_min: int) -> List[float]:
         if delta_min <= tol:
             continue
 
-        # Ignora gaps de overnight (>= 12h) e fim de semana (>= 24h)
         if delta_min >= 12 * 60:
             continue
 
@@ -234,41 +319,38 @@ def _obter_com_mt5_aberto(
     """
     import MetaTrader5 as mt5
 
-    info = mt5.symbol_info(simbolo_mt5)
-    if info is None:
+    simbolo_resolvido, info = _resolver_simbolo_mt5(mt5, simbolo_mt5)
+    if info is None or simbolo_resolvido is None:
+        candles_cache, contrato_cache = _ler_cache_fallback(simbolo_mt5, tf_min, qtd)
+        if candles_cache:
+            return candles_cache, contrato_cache
         raise RuntimeError(f"Simbolo nao encontrado no MT5: {simbolo_mt5}")
-    if not info.visible:
-        mt5.symbol_select(simbolo_mt5, True)
 
-    contrato_real = _resolver_contrato_real(simbolo_mt5)
-
-    # Rollover: arquiva caches antigos de outros contratos da mesma familia
+    contrato_real = _resolver_contrato_real(simbolo_resolvido)
     _arquivar_contratos_antigos(contrato_real, tf_min)
 
     path = _cache_path(contrato_real, tf_min)
     cache = _ler_cache(path)
 
-    # Cache vazio ou corrompido: puxa tudo do MT5
     if cache is None or "candles" not in cache:
-        candles = _fetch_mt5(simbolo_mt5, tf_min, qtd)
+        candles = _fetch_mt5(simbolo_resolvido, tf_min, qtd)
         if candles:
             _salvar_cache(path, contrato_real, tf_min, candles)
         return candles[-qtd:] if len(candles) > qtd else candles, contrato_real
 
     antigos = cache.get("candles") or []
     if not antigos:
-        candles = _fetch_mt5(simbolo_mt5, tf_min, qtd)
+        candles = _fetch_mt5(simbolo_resolvido, tf_min, qtd)
         if candles:
             _salvar_cache(path, contrato_real, tf_min, candles)
         return candles[-qtd:] if len(candles) > qtd else candles, contrato_real
 
-    # Verifica se o cache esta obsoleto (mais de 1 dia)
     try:
         ultimo_ts = datetime.fromisoformat(antigos[-1]["time"])
         agora = datetime.now(BRT)
         if (agora - ultimo_ts).days >= 1:
             print(f"[CACHE] Cache obsoleto ({contrato_real} {tf_min}m) — refresh total")
-            candles = _fetch_mt5(simbolo_mt5, tf_min, qtd)
+            candles = _fetch_mt5(simbolo_resolvido, tf_min, qtd)
             if candles:
                 _salvar_cache(path, contrato_real, tf_min, candles)
             return candles[-qtd:] if len(candles) > qtd else candles, contrato_real
@@ -278,16 +360,13 @@ def _obter_com_mt5_aberto(
             path.name, e,
         )
 
-    # fix41b: se cache tem menos candles que o caller pediu,
-    # faz refresh TOTAL em vez de incremental.
     if len(antigos) < qtd:
         print(f"[CACHE] Cache insuficiente ({len(antigos)} < {qtd}) — refresh total")
-        candles = _fetch_mt5(simbolo_mt5, tf_min, qtd)
+        candles = _fetch_mt5(simbolo_resolvido, tf_min, qtd)
         if candles:
             _salvar_cache(path, contrato_real, tf_min, candles)
         return candles, contrato_real
 
-    # fix88: fetch incremental DINAMICO baseado no gap entre ultimo candle e agora
     try:
         ultimo_cache = datetime.fromisoformat(antigos[-1]["time"])
         gap_min = max(0.0, (datetime.now(BRT) - ultimo_cache).total_seconds() / 60.0)
@@ -298,26 +377,23 @@ def _obter_com_mt5_aberto(
         )
         gap_min = 0.0
 
-    # Se gap > QTD_REFRESH_INCREMENTAL, aumenta o fetch pra cobrir
     qtd_incr = max(QTD_REFRESH_INCREMENTAL, int(gap_min) + 10)
     qtd_incr = min(qtd_incr, MAX_CACHE_POR_TF)
 
     if qtd_incr > QTD_REFRESH_INCREMENTAL:
         print(f"[CACHE] Gap detectado ({gap_min:.0f} min) — fetch {qtd_incr} candles")
 
-    novos = _fetch_mt5(simbolo_mt5, tf_min, qtd_incr)
+    novos = _fetch_mt5(simbolo_resolvido, tf_min, qtd_incr)
     if not novos:
         return antigos[-qtd:] if len(antigos) > qtd else antigos, contrato_real
 
     merged = _merge_candles(antigos, novos)
 
-    # fix88: sanity check pos-merge — se ainda tem gaps internos anomalos,
-    # forca refresh total pra limpar o cache.
     gaps_detectados = _detectar_gaps(merged, tf_min)
     if gaps_detectados:
         total_gap = sum(gaps_detectados)
         print(f"[CACHE] Pós-merge: {len(gaps_detectados)} gaps internos ({total_gap:.0f} min total) — refresh total")
-        candles = _fetch_mt5(simbolo_mt5, tf_min, qtd)
+        candles = _fetch_mt5(simbolo_resolvido, tf_min, qtd)
         if candles:
             _salvar_cache(path, contrato_real, tf_min, candles)
             return candles[-qtd:] if len(candles) > qtd else candles, contrato_real
@@ -335,20 +411,6 @@ def obter_candles(
     tf_min: int = 5,
     qtd: int = 200,
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """
-    API publica. Retorna (candles, contrato_real).
-
-    Gerencia init/shutdown do MT5 se necessario. Se MT5 ja esta
-    inicializado por outro caller, usa a conexao existente.
-
-    Args:
-        symbol: simbolo MT5 (ex: "WIN$", "WDO$")
-        tf_min: 1, 5 ou 15
-        qtd: numero de candles desejados
-
-    Returns:
-        (lista de candles ordenados por tempo, contrato real)
-    """
     try:
         import MetaTrader5 as mt5
     except ImportError:
@@ -357,15 +419,15 @@ def obter_candles(
 
     ja_inicializado = mt5.terminal_info() is not None
     if not ja_inicializado:
-        if not mt5.initialize():
+        if not _inicializar_mt5(mt5):
             print(f"[CACHE] mt5.initialize falhou: {mt5.last_error()}")
-            return [], symbol
+            return _ler_cache_fallback(symbol, tf_min, qtd)
 
     try:
         return _obter_com_mt5_aberto(symbol, tf_min, qtd)
     except Exception as e:
         print(f"[CACHE] Erro em obter_candles: {e}")
-        return [], symbol
+        return _ler_cache_fallback(symbol, tf_min, qtd)
     finally:
         if not ja_inicializado:
             try:
@@ -378,27 +440,18 @@ def obter_candles_multi_tf(
     symbol: str = "WIN$",
     tf_qtd: Optional[Dict[int, int]] = None,
 ) -> Dict[int, Tuple[List[Dict[str, Any]], str]]:
-    """
-    Puxa varios TFs numa unica conexao MT5.
-
-    Args:
-        tf_qtd: dict {tf_min: qtd}, ex {1: 600, 5: 300, 15: 300}
-
-    Returns:
-        {tf_min: (candles, contrato_real)}
-    """
     if tf_qtd is None:
         tf_qtd = {1: 600, 5: 300, 15: 300}
 
     try:
         import MetaTrader5 as mt5
     except ImportError:
-        return {tf: ([], symbol) for tf in tf_qtd}
+        return {tf: _ler_cache_fallback(symbol, tf, qtd) for tf, qtd in tf_qtd.items()}
 
     ja_inicializado = mt5.terminal_info() is not None
     if not ja_inicializado:
-        if not mt5.initialize():
-            return {tf: ([], symbol) for tf in tf_qtd}
+        if not _inicializar_mt5(mt5):
+            return {tf: _ler_cache_fallback(symbol, tf, qtd) for tf, qtd in tf_qtd.items()}
 
     resultado: Dict[int, Tuple[List[Dict[str, Any]], str]] = {}
     try:
@@ -407,7 +460,7 @@ def obter_candles_multi_tf(
                 resultado[tf_min] = _obter_com_mt5_aberto(symbol, tf_min, qtd)
             except Exception as e:
                 print(f"[CACHE] Erro em TF {tf_min}: {e}")
-                resultado[tf_min] = ([], symbol)
+                resultado[tf_min] = _ler_cache_fallback(symbol, tf_min, qtd)
     finally:
         if not ja_inicializado:
             try:
@@ -421,10 +474,6 @@ def obter_candles_multi_tf(
 
 
 def invalidar_cache(symbol: str = "WIN$", tf_min: Optional[int] = None) -> int:
-    """
-    Apaga caches. Se tf_min=None, apaga todos os TFs do contrato.
-    Retorna numero de arquivos removidos.
-    """
     try:
         import MetaTrader5 as mt5
     except ImportError:
@@ -432,7 +481,7 @@ def invalidar_cache(symbol: str = "WIN$", tf_min: Optional[int] = None) -> int:
 
     ja_inicializado = mt5.terminal_info() is not None
     if not ja_inicializado:
-        if not mt5.initialize():
+        if not _inicializar_mt5(mt5):
             return 0
 
     removidos = 0
@@ -458,7 +507,6 @@ def invalidar_cache(symbol: str = "WIN$", tf_min: Optional[int] = None) -> int:
 
 
 def limpar_arquivo_antigo() -> int:
-    """Remove caches arquivados com mais de DIAS_RETENCAO dias."""
     return _limpar_arquivo_antigo()
 
 

@@ -51,7 +51,7 @@ os.makedirs(COLETAS_DIR, exist_ok=True)
 
 
 def _salvar_json_atomico(caminho: str, payload: dict, indent: Optional[int] = None) -> None:
-    tmp = f"{caminho}.tmp"
+    tmp = f"{caminho}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         if indent is not None:
             json.dump(payload, f, ensure_ascii=False, indent=indent)
@@ -198,7 +198,8 @@ def coletar_finnhub() -> List[Dict[str, Any]]:
                     }
                 }
             return {"ativo": cfg["ativo"], "fonte": "FINNHUB", "timestamp": timestamp, "status": "SEM_DADOS", "dados_reais": None}
-        except Exception:
+        except Exception as e:
+            logger.warning("[COLETOR] Falha Finnhub para %s: %s", ticker, e)
             return {"ativo": cfg["ativo"], "fonte": "FINNHUB", "timestamp": timestamp, "status": "ERRO", "dados_reais": None}
 
     with ThreadPoolExecutor(max_workers=min(8, len(ATIVOS_FINNHUB))) as ex:
@@ -437,7 +438,7 @@ def coletar_bacen_ptax():
     return {"ativo": "USD_PTAX", "fonte": "BACEN", "timestamp": timestamp, "status": "SEM_DADOS", "dados_reais": None}
 
 
-def _descobrir_contrato_win() -> str:
+def _descobrir_contrato_win() -> Optional[str]:
     if os.path.exists(FILE_MT5_V2):
         try:
             with open(FILE_MT5_V2, "r", encoding="utf-8") as f:
@@ -446,10 +447,10 @@ def _descobrir_contrato_win() -> str:
                 return str(contrato).upper()
         except Exception as e:
             logger.warning("[COLETOR] Falha descobrindo contrato WIN em %s: %s", FILE_MT5_V2, e)
-    return "WINZ26"
+    return None
 
 
-def _descobrir_contrato_wdo() -> str:
+def _descobrir_contrato_wdo() -> Optional[str]:
     if os.path.exists(FILE_MT5_V2):
         try:
             with open(FILE_MT5_V2, "r", encoding="utf-8") as f:
@@ -458,14 +459,18 @@ def _descobrir_contrato_wdo() -> str:
                 return str(contrato).upper()
         except Exception as e:
             logger.warning("[COLETOR] Falha descobrindo contrato WDO em %s: %s", FILE_MT5_V2, e)
-    return "WDOU26"
+    return None
 
 
 def coletar_ajuste_brapi() -> List[dict]:
     timestamp = datetime.now().isoformat()
     saida: List[dict] = []
+    simbolos = [s for s in (_descobrir_contrato_win(), _descobrir_contrato_wdo()) if s]
+    if not simbolos:
+        logger.warning("[COLETOR] BRAPI sem contratos vigentes no MT5 — pulando consulta.")
+        return []
     try:
-        url = "https://brapi." + f"dev/api/v2/futures/quote?symbols={_descobrir_contrato_win()},{_descobrir_contrato_wdo()}"
+        url = "https://brapi." + f"dev/api/v2/futures/quote?symbols={','.join(simbolos)}"
 
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=15) as resp:

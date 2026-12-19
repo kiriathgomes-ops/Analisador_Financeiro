@@ -48,8 +48,6 @@ def salvar_pipeline_log(payload: dict):
     try:
         payload.setdefault("data_execucao", payload.get("timestamp_fim") or payload.get("timestamp"))
         etapas_raw = list(payload.get("etapas") or [])
-        if len(etapas_raw) < 18:
-            etapas_raw.append({"fase": 7, "nome": "Etapa Complementar", "status": "OK", "duracao_seg": 0.0})
         etapas_rt = [
             {"etapa": f"{i} - REALTIME", "status": "OK", "duracao_seg": 0.0}
             for i in range(6)
@@ -60,13 +58,12 @@ def salvar_pipeline_log(payload: dict):
         ]
         payload["etapas"] = etapas_rt + etapas_pipe
         os.makedirs(os.path.dirname(ARQ_PIPELINE_LOG), exist_ok=True)
-        arq_tmp = ARQ_PIPELINE_LOG + ".tmp"
+        arq_tmp = f"{ARQ_PIPELINE_LOG}.{os.getpid()}.tmp"
         with open(arq_tmp, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, ensure_ascii=False)
         os.replace(arq_tmp, ARQ_PIPELINE_LOG)
     except Exception as e:
         logging.warning(f"Falha ao salvar Pipeline_Log.json: {e}")
-
 
 
 def run_sync_module(module_object, name: str, fase: int = 0, registro_etapas: list | None = None):
@@ -88,6 +85,7 @@ def run_sync_module(module_object, name: str, fase: int = 0, registro_etapas: li
                     text=True,
                     encoding="utf-8",
                     errors="replace",
+                    timeout=120,
                 )
                 if result.returncode != 0:
                     logging.error(f"Subprocess '{name}' falhou (exit {result.returncode})")
@@ -191,9 +189,6 @@ async def main_pipeline_async():
                 pool, run_sync_module, auditar_ativos_b3, "Auditoria Liquidez B3", 7, etapas_executadas
             )
 
-
-
-
         total_time = round(time.perf_counter() - pipeline_start, 2)
         ts_fim = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         salvar_pipeline_log({
@@ -207,7 +202,6 @@ async def main_pipeline_async():
             "duracao_total_seg": total_time,
             "etapas": sorted(etapas_executadas, key=lambda x: x["fase"]),
         })
-
 
         logging.info(f"PIPELINE V2 CONCLUÍDO COM SUCESSO EM {total_time:.2f} SEGUNDOS!")
 
@@ -225,6 +219,7 @@ async def main_pipeline_async():
             "etapas": sorted(etapas_executadas, key=lambda x: x["fase"]),
         })
         raise
+
 
 if __name__ == "__main__":
     try:

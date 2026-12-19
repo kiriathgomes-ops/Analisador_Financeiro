@@ -3,35 +3,46 @@
 # MOTIVO: Coletar eventos econômicos Brasil e EUA (2 e 3 estrelas)
 # FONTE: TradingView Economic Calendar API (Sem necessidade de Playwright)
 # ============================================================
-#
-# Descrição:
-#   Este script consulta a API pública do calendário econômico do TradingView
-#   para obter eventos de alto e médio impacto (2 e 3 estrelas) para Brasil e EUA.
-#   Gera dois arquivos JSON:
-#     1. Noticias_Calendario_0900.json → alerta específico para eventos
-#        brasileiros de 3 estrelas às 09:00 (horário de Brasília).
-#     2. Noticias_Calendario.json → lista completa de todos os eventos
-#        de 2 e 3 estrelas para Brasil e EUA.
-#
-# ============================================================
 
 import json
+import logging
 import os
 import sys
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - [%(levelname)s] - %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger(__name__)
 
 # ============================================================
 # CONFIGURAÇÕES DE DIRETÓRIOS E ARQUIVOS
 # ============================================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-COLETAS_DIR = os.path.join(BASE_DIR, "Coletas")
+try:
+    from config import COLETAS_DIR as _CFG_COLETAS_DIR
+    COLETAS_DIR = os.fspath(_CFG_COLETAS_DIR)
+except Exception:
+    COLETAS_DIR = os.path.join(BASE_DIR, "Coletas")
 
 FILE_OUTPUT_0900 = os.path.join(COLETAS_DIR, "Noticias_Calendario_0900.json")
 FILE_OUTPUT_GERAL = os.path.join(COLETAS_DIR, "Noticias_Calendario.json")
 
-HORA_ALERTA = "09:00"   # Horário de Brasília para o alerta especial
+HORA_ALERTA = "09:00"
+BRT = timezone(timedelta(hours=-3))
+
+
+def _salvar_json_atomico(caminho: str, payload: dict) -> None:
+    os.makedirs(os.path.dirname(caminho), exist_ok=True)
+    tmp_path = f"{caminho}.{os.getpid()}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    os.replace(tmp_path, caminho)
+
 
 # ============================================================
 # CONSULTA À API DO TRADINGVIEW
@@ -40,14 +51,6 @@ HORA_ALERTA = "09:00"   # Horário de Brasília para o alerta especial
 def consultar_api_tradingview(data_inicio: str, data_fim: str) -> list:
     """
     Consulta a API pública de calendário econômico do TradingView.
-
-    Parâmetros:
-        data_inicio (str): Data de início no formato YYYY-MM-DD.
-        data_fim (str): Data de fim no formato YYYY-MM-DD.
-
-    Retorna:
-        list: Lista de eventos brutos retornados pela API.
-              Retorna lista vazia em caso de erro.
     """
     url = "https://economic-calendar.tradingview.com/events"
     params = f"?from={data_inicio}T00:00:00.000Z&to={data_fim}T23:59:59.000Z&countries=BR,US"
@@ -67,10 +70,11 @@ def consultar_api_tradingview(data_inicio: str, data_fim: str) -> list:
                 dados = json.loads(response.read().decode("utf-8"))
                 return dados.get("result", [])
     except Exception as e:
-        print(f"[ERRO API TRADINGVIEW] Falha na requisição: {e}")
+        logger.warning("[ERRO API TRADINGVIEW] Falha na requisição: %s", e)
         return []
 
     return []
+
 
 # ============================================================
 # PROCESSAMENTO DOS EVENTOS
@@ -79,19 +83,10 @@ def consultar_api_tradingview(data_inicio: str, data_fim: str) -> list:
 def processar_eventos(eventos_raw: list) -> tuple:
     """
     Processa os eventos brutos da API, aplicando filtros e classificações.
-
-    Parâmetros:
-        eventos_raw (list): Lista de eventos brutos da API.
-
-    Retorna:
-        tuple: (eventos_geral, eventos_0900)
-            - eventos_geral: todos os eventos de 2 e 3 estrelas (Brasil e EUA)
-            - eventos_0900: eventos brasileiros de 3 estrelas às 09:00
     """
     eventos_geral = []
     eventos_0900 = []
 
-    # Palavras-chave para classificação manual (3 estrelas - alto impacto)
     TERMOS_3_ESTRELAS = [
         "inflation rate", "ipca", "cpi", "ppi",
         "interest rate", "selic", "fed interest rate", "fomc", "copom",
@@ -100,7 +95,6 @@ def processar_eventos(eventos_raw: list) -> tuple:
         "core cpi", "pce price index",
     ]
 
-    # Palavras-chave para classificação manual (2 estrelas - médio impacto)
     TERMOS_2_ESTRELAS = [
         "retail sales", "industrial production", "pmi",
         "trade balance", "balance of trade",
@@ -111,7 +105,6 @@ def processar_eventos(eventos_raw: list) -> tuple:
 
     for item in eventos_raw:
         try:
-            # Identificação do país
             country = item.get("country", "")
             if country == "BR":
                 moeda = "BRL"
@@ -125,7 +118,6 @@ def processar_eventos(eventos_raw: list) -> tuple:
             nome_evento = item.get("title", "")
             nome_lower = nome_evento.lower()
 
-            # Classificação original da API: -1 = 1★, 0 = 2★, 1 = 3★
             importance_raw = item.get("importance", -1)
             if importance_raw == 1:
                 estrelas = 3
@@ -134,30 +126,27 @@ def processar_eventos(eventos_raw: list) -> tuple:
             else:
                 estrelas = 1
 
-            # Ajuste manual por palavras-chave (corrige subavaliações da API)
             if any(term in nome_lower for term in TERMOS_3_ESTRELAS):
                 estrelas = 3
             elif estrelas < 2 and any(term in nome_lower for term in TERMOS_2_ESTRELAS):
                 estrelas = 2
 
-            # Filtra apenas eventos de 2 ou 3 estrelas
             if estrelas < 2:
                 continue
 
-            # Conversão do horário (UTC → Brasília)
             date_utc_str = item.get("date", "")
             hora_br = ""
             if date_utc_str:
                 dt_utc = datetime.fromisoformat(date_utc_str.replace("Z", "+00:00"))
-                dt_br = dt_utc - timedelta(hours=3)
+                if dt_utc.tzinfo is None:
+                    dt_utc = dt_utc.replace(tzinfo=timezone.utc)
+                dt_br = dt_utc.astimezone(BRT)
                 hora_br = dt_br.strftime("%H:%M")
 
-            # Valores (atual, previsão, anterior)
             atual = str(item.get("actual", "")) if item.get("actual") is not None else ""
             previsao = str(item.get("forecast", "")) if item.get("forecast") is not None else ""
             anterior = str(item.get("previous", "")) if item.get("previous") is not None else ""
 
-            # Monta o dicionário do evento
             item_evento = {
                 "hora": hora_br,
                 "pais": pais,
@@ -171,14 +160,15 @@ def processar_eventos(eventos_raw: list) -> tuple:
 
             eventos_geral.append(item_evento)
 
-            # Alerta especial: Brasil + 3 estrelas + horário 09:00
             if pais == "Brazil" and estrelas == 3 and hora_br.startswith(HORA_ALERTA):
                 eventos_0900.append(item_evento)
 
-        except Exception:
+        except Exception as e:
+            logger.warning("[CALENDARIO] Falha ao processar evento %s: %s", item.get("title", "<sem titulo>"), e)
             continue
 
     return eventos_geral, eventos_0900
+
 
 # ============================================================
 # FUNÇÃO PRINCIPAL
@@ -187,33 +177,18 @@ def processar_eventos(eventos_raw: list) -> tuple:
 def obter_noticias_hoje(data_alvo: str = None) -> tuple:
     """
     Obtém o calendário econômico para a data alvo (hoje por padrão).
-
-    Parâmetros:
-        data_alvo (str, opcional): Data no formato YYYY-MM-DD.
-                                   Se None, usa a data atual.
-
-    Retorna:
-        tuple: (res_geral, res_0900)
-            - res_geral: dicionário completo com todos os eventos.
-            - res_0900: dicionário com o alerta específico para 09:00.
     """
-    if data_alvo is None:
-        data_referencia = datetime.now().strftime("%Y-%m-%d")
-    else:
-        data_referencia = data_alvo
+    data_referencia = datetime.now(BRT).strftime("%Y-%m-%d") if data_alvo is None else data_alvo
 
-    print(
-        f"[{datetime.now().strftime('%H:%M:%S')}] Coletando calendário via TradingView API para: {data_referencia}..."
-    )
+    logger.info("Coletando calendário via TradingView API para: %s...", data_referencia)
 
     eventos_raw = consultar_api_tradingview(data_referencia, data_referencia)
-    print(f"[DEBUG] Eventos brutos retornados pela API: {len(eventos_raw)}")
+    logger.info("[DEBUG] Eventos brutos retornados pela API: %d", len(eventos_raw))
 
     eventos_geral, eventos_0900 = processar_eventos(eventos_raw)
 
-    timestamp_iso = datetime.now().isoformat()
+    timestamp_iso = datetime.now(BRT).isoformat()
 
-    # Arquivo 1: alerta específico para 09:00
     res_0900 = {
         "metadata": {
             "fonte": "TradingView API",
@@ -227,7 +202,6 @@ def obter_noticias_hoje(data_alvo: str = None) -> tuple:
         },
     }
 
-    # Arquivo 2: calendário completo
     res_geral = {
         "metadata": {
             "fonte": "TradingView API",
@@ -241,16 +215,11 @@ def obter_noticias_hoje(data_alvo: str = None) -> tuple:
         },
     }
 
-    # Garante que a pasta de saída existe
-    os.makedirs(COLETAS_DIR, exist_ok=True)
-
-    with open(FILE_OUTPUT_0900, "w", encoding="utf-8") as f1:
-        json.dump(res_0900, f1, indent=2, ensure_ascii=False)
-
-    with open(FILE_OUTPUT_GERAL, "w", encoding="utf-8") as f2:
-        json.dump(res_geral, f2, indent=2, ensure_ascii=False)
+    _salvar_json_atomico(FILE_OUTPUT_0900, res_0900)
+    _salvar_json_atomico(FILE_OUTPUT_GERAL, res_geral)
 
     return res_geral, res_0900
+
 
 # ============================================================
 # EXECUÇÃO DIRETA
@@ -259,7 +228,6 @@ def obter_noticias_hoje(data_alvo: str = None) -> tuple:
 if __name__ == "__main__":
     data_argumento = None
 
-    # Suporte ao argumento --data YYYY-MM-DD
     if len(sys.argv) > 1:
         if "--data" in sys.argv:
             idx = sys.argv.index("--data")
@@ -272,7 +240,6 @@ if __name__ == "__main__":
 
     data_exibida = res_geral["metadata"]["data_referencia"]
 
-    # Exibe resumo no console
     print()
     print("============================================================")
     print(f" CALENDÁRIO ECONÔMICO BRASIL E EUA - TRADINGVIEW ({data_exibida})")

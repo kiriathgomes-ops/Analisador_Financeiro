@@ -261,7 +261,10 @@ ATIVOS_MT5_B3: List[Dict[str, str]] = [
 # 8b. TICKERS — MT5 ESTRANGEIRO (IC MARKETS GLOBAL)
 #     Prioritários em tempo real; se offline, cai no TradingView
 # ------------------------------------------------------------
-CAMINHO_MT5_ESTRANGEIRO = r"C:\Program Files\MetaTrader 5 - Global	erminal64.exe"
+CAMINHO_MT5_GENIAL = r"C:\Program Files\Genial Investimentos MetaTrader 5\terminal64.exe"
+CAMINHO_MT5_ESTRANGEIRO = r"C:\Program Files\MetaTrader 5 - Global\terminal64.exe"
+
+
 SCRIPT_COLETOR_ESTRANGEIRO = BASE_DIR / "Coletor_Estrangeiro_CMvA.py"
 
 IDS_MT5_ESTRANGEIRO: List[str] = [
