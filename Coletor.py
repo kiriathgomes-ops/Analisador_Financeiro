@@ -328,6 +328,11 @@ def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
                 if isinstance(ts_tick_raw, str)
                 else timestamp_coleta
             )
+            var_ext_pre = (
+                round(float(var_abertura), 4)
+                if var_abertura is not None
+                else round(var_diaria, 4)
+            )
 
             resultados.append({
                 "ativo": id_interno,
@@ -340,13 +345,13 @@ def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
                     "open": float(op) if op is not None else None,
                     "high": float(hi) if hi is not None else None,
                     "low": float(lo) if lo is not None else None,
-                    "change_percent": round(var_diaria, 4),
+                    "change_percent": var_ext_pre,
                     "volume": None,
                     "var_abs": round(var_abs, 6),
                     "fechamento_anterior": fech_ant if fech_ant > 0 else None,
                     "change_daily": round(var_diaria, 4),
-                    "premarket_change": round(float(var_abertura), 4) if var_abertura is not None else None,
-                    "premarket_close": preco if var_abertura is not None else None,
+                    "premarket_change": var_ext_pre,
+                    "premarket_close": preco,
                     "bid": float(bid) if bid is not None else None,
                     "ask": float(ask) if ask is not None else None,
                 },

@@ -22,6 +22,12 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from config import COLETAS_DIR
+from _ict_overlays import (
+    apply_us500_london_lines,
+    apply_win_levels_lines,
+    load_ict_caches,
+    render_checklist_badge_and_toggle,
+)
 
 # ==============================================================================
 # CONFIGURAÇÕES E CONSTANTES
@@ -449,8 +455,11 @@ def _render_aba_tf(tf_min: int, tf_nome: str):
         col_w, col_s = st.columns(2)
         with col_w:
             if candles_win:
+                fig_w = _fig_candles_simples(candles_win, f"{sym_win} ({tf_nome})", "#00ff88", altura, usar_rangebreaks)
+                if show_ict_levels:
+                    fig_w = apply_win_levels_lines(fig_w, ict_caches["win"])
                 st.plotly_chart(
-                    _fig_candles_simples(candles_win, f"{sym_win} ({tf_nome})", "#00ff88", altura, usar_rangebreaks),
+                    fig_w,
                     use_container_width=True,
                     config={"displayModeBar": "hover", "scrollZoom": True},
                 )
@@ -458,16 +467,23 @@ def _render_aba_tf(tf_min: int, tf_nome: str):
                 st.warning(f"Sem candles para {simbolo_win} em {tf_nome}.")
         with col_s:
             if candles_sp:
+                fig_s = _fig_candles_simples(candles_sp, f"{sym_sp} ({tf_nome})", "#00d4ff", altura, usar_rangebreaks)
+                if show_ict_levels:
+                    fig_s = apply_us500_london_lines(fig_s, ict_caches["london"])
                 st.plotly_chart(
-                    _fig_candles_simples(candles_sp, f"{sym_sp} ({tf_nome})", "#00d4ff", altura, usar_rangebreaks),
+                    fig_s,
                     use_container_width=True,
                     config={"displayModeBar": "hover", "scrollZoom": True},
                 )
             else:
                 st.warning(f"Sem candles para {simbolo_sp} em {tf_nome}.")
     elif modo_view == "Empilhados (Sincronizado)":
+        fig_emp = _fig_empilhados(candles_win, candles_sp, tf_nome, altura + 160, usar_rangebreaks)
+        if show_ict_levels:
+            fig_emp = apply_win_levels_lines(fig_emp, ict_caches["win"])
+            fig_emp = apply_us500_london_lines(fig_emp, ict_caches["london"])
         st.plotly_chart(
-            _fig_empilhados(candles_win, candles_sp, tf_nome, altura + 160, usar_rangebreaks),
+            fig_emp,
             use_container_width=True,
             config={"displayModeBar": "hover", "scrollZoom": True},
         )
@@ -505,6 +521,9 @@ def _aba_m15():
 # ==============================================================================
 st.markdown("<h2 style='color:#00d4ff;'>📈 Monitor WIN × S&P 500 (Multi-Timeframe)</h2>", unsafe_allow_html=True)
 st.caption("Leitura direta de Coletas/cache com prioridade para `--alinhar-win` e alinhamento por timestamp BRT (-03:00).")
+
+ict_caches = load_ict_caches(BASE_DIR / "cache")
+show_ict_levels = render_checklist_badge_and_toggle(ict_caches["checklist"])
 
 tab_m1, tab_m5, tab_m15 = st.tabs(["🕯️ M1 (Micro)", "📊 M5 (Médio)", "📈 M15 (Macro)"])
 with tab_m1:

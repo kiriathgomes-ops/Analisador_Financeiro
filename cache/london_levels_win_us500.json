@@ -1,0 +1,706 @@
+{
+  "generated_at": "2026-12-21T11:49:40.685154-03:00",
+  "timezone": "America/Sao_Paulo",
+  "contracts": {
+    "win": "WING27",
+    "reference": "US500",
+    "alignment": "aligned_win"
+  },
+  "window": {
+    "start": "04:00",
+    "end": "09:00"
+  },
+  "latest_session_date": "2026-12-21",
+  "latest": {
+    "active_timeframe": "5m",
+    "levels": {
+      "london_high": 7336.9,
+      "london_low": 7305.3,
+      "london_mid": 7321.1,
+      "london_range": 31.6
+    },
+    "status": "ok",
+    "source_file": "candles_US500_5m.json",
+    "by_timeframe": {
+      "15m": {
+        "london_high": 7336.9,
+        "london_low": 7305.3,
+        "london_mid": 7321.1,
+        "london_range": 31.6
+      },
+      "1m": {
+        "london_high": 7336.9,
+        "london_low": 7305.3,
+        "london_mid": 7321.1,
+        "london_range": 31.6
+      },
+      "5m": {
+        "london_high": 7336.9,
+        "london_low": 7305.3,
+        "london_mid": 7321.1,
+        "london_range": 31.6
+      }
+    }
+  },
+  "daily": {
+    "2026-11-11": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-12": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-13": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-16": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-17": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-18": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-19": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-23": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-24": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-25": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-26": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-27": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-11-30": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-01": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-02": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-03": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-04": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-07": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-08": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-09": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-10": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-11": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-14": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-15": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_alinhado_win_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-16": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": 6953.9,
+        "london_low": 6941.4,
+        "london_mid": 6947.65,
+        "london_range": 12.5
+      },
+      "status": "ok",
+      "source_file": "candles_US500_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": 6953.9,
+          "london_low": 6941.4,
+          "london_mid": 6947.65,
+          "london_range": 12.5
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-17": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": 7060.2,
+        "london_low": 7001.5,
+        "london_mid": 7030.85,
+        "london_range": 58.7
+      },
+      "status": "ok",
+      "source_file": "candles_US500_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": 7060.2,
+          "london_low": 7001.5,
+          "london_mid": 7030.85,
+          "london_range": 58.7
+        },
+        "1m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-18": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": 7185.8,
+        "london_low": 7157.3,
+        "london_mid": 7171.55,
+        "london_range": 28.5
+      },
+      "status": "ok",
+      "source_file": "candles_US500_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": 7185.8,
+          "london_low": 7157.3,
+          "london_mid": 7171.55,
+          "london_range": 28.5
+        },
+        "1m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-20": {
+      "active_timeframe": "15m",
+      "levels": {
+        "london_high": null,
+        "london_low": null,
+        "london_mid": null,
+        "london_range": null
+      },
+      "status": "empty_window",
+      "source_file": "candles_US500_15m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        },
+        "5m": {
+          "london_high": null,
+          "london_low": null,
+          "london_mid": null,
+          "london_range": null
+        }
+      }
+    },
+    "2026-12-21": {
+      "active_timeframe": "5m",
+      "levels": {
+        "london_high": 7336.9,
+        "london_low": 7305.3,
+        "london_mid": 7321.1,
+        "london_range": 31.6
+      },
+      "status": "ok",
+      "source_file": "candles_US500_5m.json",
+      "by_timeframe": {
+        "15m": {
+          "london_high": 7336.9,
+          "london_low": 7305.3,
+          "london_mid": 7321.1,
+          "london_range": 31.6
+        },
+        "1m": {
+          "london_high": 7336.9,
+          "london_low": 7305.3,
+          "london_mid": 7321.1,
+          "london_range": 31.6
+        },
+        "5m": {
+          "london_high": 7336.9,
+          "london_low": 7305.3,
+          "london_mid": 7321.1,
+          "london_range": 31.6
+        }
+      }
+    }
+  }
+}
