@@ -267,7 +267,6 @@ def coletar_mt5_acoes_b3(mt5_ja_inicializado: bool = False) -> List[Dict[str, An
             mt5.shutdown()
     return resultados
 
-
 def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
     """
     Lê Dados_MT5_Estrangeiro.json gerado pelo daemon Coletor_Estrangeiro_CMvA.py.
@@ -296,7 +295,7 @@ def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
             return []
 
         resultados: List[Dict[str, Any]] = []
-        ts_atualizacao = payload.get("atualizado_em_br") or datetime.now().isoformat()
+        timestamp_coleta = datetime.now().isoformat()
 
         for id_interno, info in ativos_dict.items():
             preco = float(info.get("preco") or 0.0)
@@ -304,7 +303,18 @@ def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
                 continue
 
             fech_ant = float(info.get("fechamento_anterior") or 0.0)
-            var_pct = float(info.get("variacao_pct") or 0.0)
+            var_diaria = float(
+                info.get("variacao_diaria_pct")
+                if info.get("variacao_diaria_pct") is not None
+                else (info.get("variacao_pct") or 0.0)
+            )
+            var_abs = (
+                float(info.get("variacao_diaria_abs"))
+                if info.get("variacao_diaria_abs") is not None
+                else (round(preco - fech_ant, 6) if fech_ant > 0 else 0.0)
+            )
+            var_abertura = info.get("variacao_abertura_pct")
+
             bid = info.get("bid")
             ask = info.get("ask")
             op = info.get("open")
@@ -312,23 +322,31 @@ def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
             lo = info.get("low")
             simbolo_mt5 = info.get("simbolo_mt5") or id_interno
 
+            ts_tick_raw = info.get("timestamp_tick_br")
+            ts_tick_iso = (
+                ts_tick_raw.replace(" ", "T")
+                if isinstance(ts_tick_raw, str)
+                else timestamp_coleta
+            )
+
             resultados.append({
                 "ativo": id_interno,
                 "fonte": f"MT5_ICMARKETS({simbolo_mt5})",
-                "timestamp": info.get("timestamp_tick_br") or ts_atualizacao,
+                "timestamp": timestamp_coleta,
+                "timestamp_tick": ts_tick_iso,
                 "status": "OK",
                 "dados_reais": {
                     "close": preco,
                     "open": float(op) if op is not None else None,
                     "high": float(hi) if hi is not None else None,
                     "low": float(lo) if lo is not None else None,
-                    "change_percent": round(var_pct, 4),
+                    "change_percent": round(var_diaria, 4),
                     "volume": None,
-                    "var_abs": round(preco - fech_ant, 6) if fech_ant > 0 else 0.0,
+                    "var_abs": round(var_abs, 6),
                     "fechamento_anterior": fech_ant if fech_ant > 0 else None,
-                    "change_daily": round(var_pct, 4),
-                    "premarket_change": None,
-                    "premarket_close": None,
+                    "change_daily": round(var_diaria, 4),
+                    "premarket_change": round(float(var_abertura), 4) if var_abertura is not None else None,
+                    "premarket_close": preco if var_abertura is not None else None,
                     "bid": float(bid) if bid is not None else None,
                     "ask": float(ask) if ask is not None else None,
                 },
@@ -340,7 +358,6 @@ def coletar_mt5_estrangeiro() -> List[Dict[str, Any]]:
     except Exception as e:
         logger.warning("[COLETOR] Falha ao ler Dados_MT5_Estrangeiro.json: %s", e)
         return []
-
 
 def _fetch_url_com_retry(url: str, ctx=None, data: bytes = None, tentativas: int = 3, timeout: int = 10, headers: dict = None) -> bytes:
     headers = headers or {"User-Agent": "Mozilla/5.0"}
@@ -361,7 +378,8 @@ def _fetch_url_com_retry(url: str, ctx=None, data: bytes = None, tentativas: int
 
 
 def coletar_bacen_ptax():
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    timestamp = datetime.now().isoformat()  # <-- Padronizado com o resto do Coletor.py
+    #timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     headers_bcb = {
         "Accept": "application/json",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",

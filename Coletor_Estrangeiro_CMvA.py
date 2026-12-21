@@ -128,10 +128,10 @@ def resolver_simbolos_vigentes() -> dict:
 
     return mapa_final
 
-
 def coletar_ciclo(mapa_ativos: dict) -> dict:
     """Coleta tick e D1 de todos os ativos mapeados e monta o payload padronizado."""
     agora_br = datetime.now(FUSO_BRASILIA)
+    ts_coleta_iso = agora_br.replace(tzinfo=None).isoformat()
     ativos_coletados = {}
 
     for id_interno, simbolo in mapa_ativos.items():
@@ -144,11 +144,16 @@ def coletar_ciclo(mapa_ativos: dict) -> dict:
 
         preco = float(tick.last) if tick.last > 0 else round((tick.bid + tick.ask) / 2, 6)
 
-        fech_ant = float(info.session_close) if info.session_close > 0 else 0.0
-        if fech_ant <= 0 and rates_d1 is not None and len(rates_d1) >= 2:
+        # Prioriza o fechamento oficial do candle D1 anterior; usa session_close como fallback
+        fech_ant = 0.0
+        if rates_d1 is not None and len(rates_d1) >= 2:
             fech_ant = float(rates_d1[-2]["close"])
+        if fech_ant <= 0 and getattr(info, "session_close", 0.0) > 0:
+            fech_ant = float(info.session_close)
 
-        variacao_pct = ((preco - fech_ant) / fech_ant * 100.0) if fech_ant > 0 else 0.0
+        # Variação diária total (contra fechamento anterior)
+        variacao_diaria_pct = ((preco - fech_ant) / fech_ant * 100.0) if fech_ant > 0 else 0.0
+        variacao_diaria_abs = (preco - fech_ant) if fech_ant > 0 else 0.0
 
         if rates_d1 is not None and len(rates_d1) >= 1:
             d1_atual = rates_d1[-1]
@@ -158,7 +163,11 @@ def coletar_ciclo(mapa_ativos: dict) -> dict:
         else:
             abertura = maxima = minima = preco
 
+        # Variação desde a abertura da sessão atual (movimento overnight / pré-abertura)
+        variacao_abertura_pct = ((preco - abertura) / abertura * 100.0) if abertura > 0 else 0.0
+
         hora_tick_br = converter_tempo_mt5_para_br(int(tick.time))
+        ts_tick_iso = hora_tick_br.replace(tzinfo=None).isoformat()
 
         ativos_coletados[id_interno] = {
             "id": id_interno,
@@ -171,14 +180,17 @@ def coletar_ciclo(mapa_ativos: dict) -> dict:
             "high": round(maxima, 6),
             "low": round(minima, 6),
             "fechamento_anterior": round(fech_ant, 6),
-            "variacao_pct": round(variacao_pct, 4),
-            "timestamp_tick_br": hora_tick_br.strftime("%Y-%m-%d %H:%M:%S"),
+            "variacao_pct": round(variacao_diaria_pct, 4),
+            "variacao_diaria_pct": round(variacao_diaria_pct, 4),
+            "variacao_diaria_abs": round(variacao_diaria_abs, 6),
+            "variacao_abertura_pct": round(variacao_abertura_pct, 4),
+            "timestamp_tick_br": ts_tick_iso,
             "timestamp_epoch": int(hora_tick_br.timestamp()),
         }
 
     return {
         "fonte": "MT5_ICMARKETS_GLOBAL",
-        "atualizado_em_br": agora_br.strftime("%Y-%m-%d %H:%M:%S"),
+        "atualizado_em_br": ts_coleta_iso,
         "timestamp_epoch": int(agora_br.timestamp()),
         "total_ativos": len(ativos_coletados),
         "ativos": ativos_coletados,
