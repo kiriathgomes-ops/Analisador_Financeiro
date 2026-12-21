@@ -14,6 +14,11 @@ fix88: fetch incremental dinâmico baseado em gap + sanity check pós-merge.
 blindagem: os 4 except silenciosos restantes viraram logger.warning
 (_rate_para_dict time, _detectar_gaps loop, _limpar_arquivo_antigo,
 gap_min em _obter_com_mt5_aberto).
+blindagem2: log explícito de mt5.last_error() em _inicializar_mt5,
+obter_candles_multi_tf e invalidar_cache + alerta STALE_CONTRACT
+quando o fallback retorna contrato diferente do vigente.
+blindagem3: prioriza CAMINHO_MT5_GENIAL do config.py antes de
+mt5.initialize() sem argumentos.
 """
 
 from __future__ import annotations
@@ -52,21 +57,39 @@ if sys.platform == "win32":
 
 
 def _inicializar_mt5(mt5_mod) -> bool:
-    if mt5_mod.initialize():
-        return True
     try:
         from config import CAMINHO_MT5_GENIAL
         if CAMINHO_MT5_GENIAL and os.path.exists(CAMINHO_MT5_GENIAL):
             if mt5_mod.initialize(path=CAMINHO_MT5_GENIAL):
                 return True
+            logger.warning(
+                "[CACHE] mt5.initialize(path=%s) falhou: %s",
+                CAMINHO_MT5_GENIAL,
+                mt5_mod.last_error(),
+            )
+        else:
+            logger.warning(
+                "[CACHE] CAMINHO_MT5_GENIAL invalido ou inexistente: %s",
+                CAMINHO_MT5_GENIAL,
+            )
     except Exception as e:
-        logger.warning("[CACHE] Falha ao inicializar MT5 via CAMINHO_MT5_GENIAL: %s", e)
+        logger.warning(
+            "[CACHE] Falha ao inicializar MT5 via CAMINHO_MT5_GENIAL: %s (last_error=%s)",
+            e,
+            mt5_mod.last_error(),
+        )
+
+    if mt5_mod.initialize():
+        return True
+    logger.warning("[CACHE] mt5.initialize() fallback falhou: %s", mt5_mod.last_error())
     return False
 
 
 def _rate_para_dict(rate) -> Dict[str, Any]:
     try:
-        dt_brt = datetime.fromtimestamp(rate["time"], tz=timezone.utc).astimezone(BRT)
+        #dt_brt = datetime.fromtimestamp(int(rate["time"]), tz=timezone.utc).astimezone(BRT)
+        dt_brt = datetime.fromtimestamp(int(rate["time"]), tz=timezone.utc).replace(tzinfo=BRT)
+        
     except Exception as e:
         logger.warning("[CACHE] Falha convertendo time do rate: %s", e)
         dt_brt = datetime.now(BRT)
@@ -156,6 +179,18 @@ def _cache_path(contrato: str, tf_min: int) -> Path:
     return CACHE_DIR / f"candles_{contrato}_{tf_min}m.json"
 
 
+def _registrar_alerta_stale_contract(contrato_retornado: str, tf_min: int, origem: str) -> None:
+    vigente = _contrato_vigente_json()
+    if vigente and contrato_retornado.upper() != vigente.upper():
+        logger.warning(
+            "[CACHE] STALE_CONTRACT (%s): fallback retornou %s em vez de %s (%dm)",
+            origem,
+            contrato_retornado,
+            vigente,
+            tf_min,
+        )
+
+
 def _ler_cache_fallback(symbol: str, tf_min: int, qtd: int) -> Tuple[List[Dict[str, Any]], str]:
     """Fallback para cache local quando o símbolo não está disponível no MT5."""
     candidatos_contrato = []
@@ -170,6 +205,7 @@ def _ler_cache_fallback(symbol: str, tf_min: int, qtd: int) -> Tuple[List[Dict[s
         candles = (cache or {}).get("candles") or []
         if candles:
             logger.warning("[CACHE] Usando cache em disco para %s %dm (%d candles)", contrato, tf_min, len(candles))
+            _registrar_alerta_stale_contract(contrato, tf_min, "cache_exato")
             return candles[-qtd:] if len(candles) > qtd else candles, contrato
 
     if CACHE_DIR.exists():
@@ -179,6 +215,7 @@ def _ler_cache_fallback(symbol: str, tf_min: int, qtd: int) -> Tuple[List[Dict[s
             if candles:
                 contrato = str((cache or {}).get("simbolo") or p.stem)
                 logger.warning("[CACHE] Usando fallback de cache %s (%d candles)", p.name, len(candles))
+                _registrar_alerta_stale_contract(contrato, tf_min, f"glob:{p.name}")
                 return candles[-qtd:] if len(candles) > qtd else candles, contrato
 
     return [], symbol
@@ -420,7 +457,9 @@ def obter_candles(
     ja_inicializado = mt5.terminal_info() is not None
     if not ja_inicializado:
         if not _inicializar_mt5(mt5):
-            print(f"[CACHE] mt5.initialize falhou: {mt5.last_error()}")
+            err = mt5.last_error()
+            print(f"[CACHE] mt5.initialize falhou: {err}")
+            logger.warning("[CACHE] mt5.initialize falhou (obter_candles): %s", err)
             return _ler_cache_fallback(symbol, tf_min, qtd)
 
     try:
@@ -451,6 +490,9 @@ def obter_candles_multi_tf(
     ja_inicializado = mt5.terminal_info() is not None
     if not ja_inicializado:
         if not _inicializar_mt5(mt5):
+            err = mt5.last_error()
+            print(f"[CACHE] mt5.initialize falhou (multi_tf): {err}")
+            logger.warning("[CACHE] mt5.initialize falhou (multi_tf): %s", err)
             return {tf: _ler_cache_fallback(symbol, tf, qtd) for tf, qtd in tf_qtd.items()}
 
     resultado: Dict[int, Tuple[List[Dict[str, Any]], str]] = {}
@@ -482,6 +524,8 @@ def invalidar_cache(symbol: str = "WIN$", tf_min: Optional[int] = None) -> int:
     ja_inicializado = mt5.terminal_info() is not None
     if not ja_inicializado:
         if not _inicializar_mt5(mt5):
+            err = mt5.last_error()
+            logger.warning("[CACHE] mt5.initialize falhou (invalidar_cache): %s", err)
             return 0
 
     removidos = 0

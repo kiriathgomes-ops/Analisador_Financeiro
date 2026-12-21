@@ -31,12 +31,21 @@ PADRAO_ESCRITA = re.compile(
     r"|\bwrite_text\s*\("
     r"|\bwrite_bytes\s*\("
     r"|\bos\.replace\s*\("
+    r"|\bshutil\.move\s*\("
     r"|\b_salvar_cache\s*\("
     r"|\b_escrever_json_atomico\s*\("
-    r"|\bshutil\.move\s*\("
+    r"|\bFileHandler\s*\("
+    r"|\bRotatingFileHandler\s*\("
+    r"|\bTimedRotatingFileHandler\s*\("
+    r"|\bbasicConfig\s*\([^)]*filename\s*="
+    r"|\bstdout\s*="
+    r"|\bstderr\s*="
     r")",
-    re.IGNORECASE,
+    re.IGNORECASE | re.DOTALL,
 )
+
+# Captura definição de constante/variável recebendo caminho/string (ex.: LOG_FILE = ...)
+PADRAO_ATRIBUICAO = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=", re.MULTILINE)
 
 
 def listar_arquivos_coletas() -> List[Path]:
@@ -58,47 +67,77 @@ def listar_scripts_python() -> List[Path]:
 
 
 def padroes_de_busca(rel_coleta: Path) -> List[str]:
-    """Gera termos de busca para o arquivo (inclui padrão dinâmico de cache de candles)."""
+    """Gera termos literais e prefixos dinâmicos (logs com data e caches de candles)."""
     nome = rel_coleta.name
+    stem = rel_coleta.stem
+    ext = rel_coleta.suffix.lower()
+
     termos = [nome]
 
-    # Caso especial: candles_WING27_1m.json, candles_WINZ26_5m.json, etc.
+    # Cache de candles (candles_WING27_1m.json, etc.)
     if re.match(r"^candles_[A-Z0-9$]+_\d+m\.json$", nome, re.IGNORECASE):
         termos.extend(["candles_", "_salvar_cache", "obter_candles_multi_tf", "obter_candles"])
 
-    # Deduplica preservando ordem
+    # Remove datas do nome para achar f-strings de log/relatório
+    # Ex.: pipeline_2026-12-19.log -> pipeline_
+    stem_sem_data = re.sub(r"[-_]?\d{4}[-_]?\d{2}[-_]?\d{2}.*$", "", stem)
+    stem_sem_data = re.sub(r"[-_]?\d{8}.*$", "", stem_sem_data)
+    if stem_sem_data and stem_sem_data != stem and len(stem_sem_data) >= 4:
+        termos.append(stem_sem_data)
+
+    # Para arquivos .log / .out / .err, também procura o prefixo sem extensão
+    if ext in {".log", ".out", ".err"} and len(stem) >= 4:
+        termos.append(stem)
+
     vistos: Set[str] = set()
     return [t for t in termos if not (t in vistos or vistos.add(t))]
 
 
-def analisar_script(texto: str, linhas: List[str], termo: str) -> Tuple[bool, bool, List[int]]:
+def analisar_script(txt: str, linhas: List[str], termo: str) -> Tuple[bool, bool]:
     """
-    Retorna (encontrado, eh_escrita, lista_de_linhas).
-    Considera 'escrita' se o termo aparecer em uma linha ou janela próxima (+/- 3 linhas)
-    de uma operação de gravação.
+    Detecta se o script referencia 'termo' e se escreve nele:
+    - Na própria linha ou janela (+/- 5 linhas)
+    - Ou via constante/variável definida com esse termo e usada em escrita depois.
     """
     encontrado = False
     eh_escrita = False
-    nums_linha: List[int] = []
+    variaveis_associadas: Set[str] = set()
 
     for i, linha in enumerate(linhas):
-        if termo in linha:
-            encontrado = True
-            nums_linha.append(i + 1)
-            ini = max(0, i - 3)
-            fim = min(len(linhas), i + 4)
-            bloco = "\n".join(linhas[ini:fim])
-            if PADRAO_ESCRITA.search(bloco):
-                eh_escrita = True
+        if termo not in linha:
+            continue
+        encontrado = True
 
-    return encontrado, eh_escrita, nums_linha
+        ini = max(0, i - 5)
+        fim = min(len(linhas), i + 6)
+        bloco = "\n".join(linhas[ini:fim])
+        if PADRAO_ESCRITA.search(bloco):
+            eh_escrita = True
+            break
+
+        m = PADRAO_ATRIBUICAO.match(linha)
+        if m:
+            variaveis_associadas.add(m.group(1))
+
+    # Segunda passada: se o termo foi atribuído a uma constante (ex.: ARQUIVO_LOG),
+    # verifica se essa constante aparece próxima de uma escrita.
+    if encontrado and not eh_escrita and variaveis_associadas:
+        for i, linha in enumerate(linhas):
+            if any(re.search(rf"\b{re.escape(var)}\b", linha) for var in variaveis_associadas):
+                ini = max(0, i - 4)
+                fim = min(len(linhas), i + 5)
+                bloco = "\n".join(linhas[ini:fim])
+                if PADRAO_ESCRITA.search(bloco):
+                    eh_escrita = True
+                    break
+
+    return encontrado, eh_escrita
 
 
 def mapear_produtores() -> List[Dict[str, str]]:
     arquivos = listar_arquivos_coletas()
     scripts = listar_scripts_python()
 
-    # Pré-carrega scripts em memória para rodar rápido
     cache_scripts: List[Tuple[str, str, List[str]]] = []
     for sp in scripts:
         rel_s = str(sp.relative_to(BASE_DIR))
@@ -124,7 +163,7 @@ def mapear_produtores() -> List[Dict[str, str]]:
             achou = False
             escreveu = False
             for t in termos:
-                f, w, _ = analisar_script(txt, linhas, t)
+                f, w = analisar_script(txt, linhas, t)
                 if f:
                     achou = True
                 if w:
@@ -162,9 +201,8 @@ def imprimir_tabela(linhas: List[Dict[str, str]]) -> None:
         print("Nenhum arquivo encontrado em Coletas/.")
         return
 
-    w_arq = max(len("ARQUIVO (Coletas/)"), max(len(r["arquivo_coletas"]) for r in linhas))
+    w_arq = min(max(len("ARQUIVO (Coletas/)"), max(len(r["arquivo_coletas"]) for r in linhas)), 48)
     w_st = max(len("STATUS"), max(len(r["status"]) for r in linhas))
-    w_arq = min(w_arq, 48)
 
     sep = f"+-{'-' * w_arq}-+-{'-' * w_st}-+-{'-' * 45}-+"
     print(sep)
