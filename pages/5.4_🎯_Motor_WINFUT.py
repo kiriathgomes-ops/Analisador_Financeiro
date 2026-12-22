@@ -347,6 +347,7 @@ def render_painel_ao_vivo():
 
     from winfut_engine import verificar_circuit_breakers as verificar_cb_engine
     spread_anomalo = abs(spread) > 1200.0
+    
     estresse_local = (var_wdo_pct > 0.60 and var_di_bps >= 12.0 and dxy <= 0.0 and us10y <= 0.0)
     risk_off = (es1 < -1.0 or nq1 < -1.2 or vix > 8.0)
     risk_on = (es1 > 1.0 and nq1 > 1.2 and vix < -6.0)

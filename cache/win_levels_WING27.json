@@ -1,153 +1,153 @@
 {
-  "generated_at": "2026-12-21T11:21:27.253174-03:00",
+  "generated_at": "2026-12-22T10:44:06.558932-03:00",
   "timezone": "America/Sao_Paulo",
   "symbol": "WING27",
-  "latest_session_date": "2026-12-21",
+  "latest_session_date": "2026-12-22",
   "latest": {
     "active_timeframe": "5m",
     "source_file": "candles_WING27_5m.json",
     "prev_day": {
-      "pdh": 168310.0,
-      "pdl": 166560.0,
-      "mid": 167435.0,
-      "range": 1750.0,
+      "pdh": 170880.0,
+      "pdl": 167110.0,
+      "mid": 168995.0,
+      "range": 3770.0,
       "status": "ok"
     },
     "first_5m_0900_0905": {
-      "high": 168175.0,
-      "low": 167110.0,
-      "mid": 167642.5,
-      "amplitude": 1065.0,
+      "high": 170065.0,
+      "low": 169075.0,
+      "mid": 169570.0,
+      "amplitude": 990.0,
       "candle_count": 1,
       "status": "ok"
     },
     "opening_15m_0900_0915": {
-      "high": 168415.0,
-      "low": 167110.0,
-      "mid": 167762.5,
-      "amplitude": 1305.0,
+      "high": 170065.0,
+      "low": 168350.0,
+      "mid": 169207.5,
+      "amplitude": 1715.0,
       "candle_count": 3,
       "status": "ok"
     },
     "range_0900_1000": {
-      "high": 169000.0,
-      "low": 167110.0,
-      "mid": 168055.0,
-      "amplitude": 1890.0,
+      "high": 170065.0,
+      "low": 167560.0,
+      "mid": 168812.5,
+      "amplitude": 2505.0,
       "candle_count": 12,
       "status": "ok"
     },
     "by_timeframe": {
       "15m": {
-        "session_date": "2026-12-21",
-        "prev_session_date": "2026-12-18",
+        "session_date": "2026-12-22",
+        "prev_session_date": "2026-12-21",
         "timezone": "America/Sao_Paulo",
         "timeframe": "15m",
         "source_file": "candles_WING27_15m.json",
         "prev_day": {
-          "pdh": 168310.0,
-          "pdl": 166560.0,
-          "mid": 167435.0,
-          "range": 1750.0,
+          "pdh": 170880.0,
+          "pdl": 167110.0,
+          "mid": 168995.0,
+          "range": 3770.0,
           "status": "ok"
         },
         "first_5m_0900_0905": {
-          "high": 168415.0,
-          "low": 167110.0,
-          "mid": 167762.5,
-          "amplitude": 1305.0,
+          "high": 170065.0,
+          "low": 168350.0,
+          "mid": 169207.5,
+          "amplitude": 1715.0,
           "candle_count": 1,
           "status": "ok"
         },
         "opening_15m_0900_0915": {
-          "high": 168415.0,
-          "low": 167110.0,
-          "mid": 167762.5,
-          "amplitude": 1305.0,
+          "high": 170065.0,
+          "low": 168350.0,
+          "mid": 169207.5,
+          "amplitude": 1715.0,
           "candle_count": 1,
           "status": "ok"
         },
         "range_0900_1000": {
-          "high": 169000.0,
-          "low": 167110.0,
-          "mid": 168055.0,
-          "amplitude": 1890.0,
+          "high": 170065.0,
+          "low": 167560.0,
+          "mid": 168812.5,
+          "amplitude": 2505.0,
           "candle_count": 4,
           "status": "ok"
         }
       },
       "1m": {
-        "session_date": "2026-12-21",
-        "prev_session_date": "2026-12-18",
+        "session_date": "2026-12-22",
+        "prev_session_date": "2026-12-21",
         "timezone": "America/Sao_Paulo",
         "timeframe": "1m",
         "source_file": "candles_WING27_1m.json",
         "prev_day": {
-          "pdh": 168310.0,
-          "pdl": 166560.0,
-          "mid": 167435.0,
-          "range": 1750.0,
+          "pdh": 170880.0,
+          "pdl": 167110.0,
+          "mid": 168995.0,
+          "range": 3770.0,
           "status": "ok"
         },
         "first_5m_0900_0905": {
-          "high": 168175.0,
-          "low": 167110.0,
-          "mid": 167642.5,
-          "amplitude": 1065.0,
+          "high": 170065.0,
+          "low": 169075.0,
+          "mid": 169570.0,
+          "amplitude": 990.0,
           "candle_count": 3,
           "status": "ok"
         },
         "opening_15m_0900_0915": {
-          "high": 168415.0,
-          "low": 167110.0,
-          "mid": 167762.5,
-          "amplitude": 1305.0,
+          "high": 170065.0,
+          "low": 168350.0,
+          "mid": 169207.5,
+          "amplitude": 1715.0,
           "candle_count": 13,
           "status": "ok"
         },
         "range_0900_1000": {
-          "high": 169000.0,
-          "low": 167110.0,
-          "mid": 168055.0,
-          "amplitude": 1890.0,
+          "high": 170065.0,
+          "low": 167560.0,
+          "mid": 168812.5,
+          "amplitude": 2505.0,
           "candle_count": 58,
           "status": "ok"
         }
       },
       "5m": {
-        "session_date": "2026-12-21",
-        "prev_session_date": "2026-12-18",
+        "session_date": "2026-12-22",
+        "prev_session_date": "2026-12-21",
         "timezone": "America/Sao_Paulo",
         "timeframe": "5m",
         "source_file": "candles_WING27_5m.json",
         "prev_day": {
-          "pdh": 168310.0,
-          "pdl": 166560.0,
-          "mid": 167435.0,
-          "range": 1750.0,
+          "pdh": 170880.0,
+          "pdl": 167110.0,
+          "mid": 168995.0,
+          "range": 3770.0,
           "status": "ok"
         },
         "first_5m_0900_0905": {
-          "high": 168175.0,
-          "low": 167110.0,
-          "mid": 167642.5,
-          "amplitude": 1065.0,
+          "high": 170065.0,
+          "low": 169075.0,
+          "mid": 169570.0,
+          "amplitude": 990.0,
           "candle_count": 1,
           "status": "ok"
         },
         "opening_15m_0900_0915": {
-          "high": 168415.0,
-          "low": 167110.0,
-          "mid": 167762.5,
-          "amplitude": 1305.0,
+          "high": 170065.0,
+          "low": 168350.0,
+          "mid": 169207.5,
+          "amplitude": 1715.0,
           "candle_count": 3,
           "status": "ok"
         },
         "range_0900_1000": {
-          "high": 169000.0,
-          "low": 167110.0,
-          "mid": 168055.0,
-          "amplitude": 1890.0,
+          "high": 170065.0,
+          "low": 167560.0,
+          "mid": 168812.5,
+          "amplitude": 2505.0,
           "candle_count": 12,
           "status": "ok"
         }
@@ -155,7 +155,7 @@
     }
   },
   "daily": {
-    "2026-11-11": {
+    "2026-11-10": {
       "active_timeframe": "15m",
       "source_file": "candles_WING27_15m.json",
       "prev_day": {
@@ -191,7 +191,7 @@
       },
       "by_timeframe": {
         "15m": {
-          "session_date": "2026-11-11",
+          "session_date": "2026-11-10",
           "prev_session_date": null,
           "timezone": "America/Sao_Paulo",
           "timeframe": "15m",
@@ -230,14 +230,89 @@
         }
       }
     },
+    "2026-11-11": {
+      "active_timeframe": "15m",
+      "source_file": "candles_WING27_15m.json",
+      "prev_day": {
+        "pdh": 176665.0,
+        "pdl": 176420.0,
+        "mid": 176542.5,
+        "range": 245.0,
+        "status": "ok"
+      },
+      "first_5m_0900_0905": {
+        "high": 177345.0,
+        "low": 176665.0,
+        "mid": 177005.0,
+        "amplitude": 680.0,
+        "candle_count": 1,
+        "status": "ok"
+      },
+      "opening_15m_0900_0915": {
+        "high": 177345.0,
+        "low": 176665.0,
+        "mid": 177005.0,
+        "amplitude": 680.0,
+        "candle_count": 1,
+        "status": "ok"
+      },
+      "range_0900_1000": {
+        "high": 177345.0,
+        "low": 176645.0,
+        "mid": 176995.0,
+        "amplitude": 700.0,
+        "candle_count": 4,
+        "status": "ok"
+      },
+      "by_timeframe": {
+        "15m": {
+          "session_date": "2026-11-11",
+          "prev_session_date": "2026-11-10",
+          "timezone": "America/Sao_Paulo",
+          "timeframe": "15m",
+          "source_file": "candles_WING27_15m.json",
+          "prev_day": {
+            "pdh": 176665.0,
+            "pdl": 176420.0,
+            "mid": 176542.5,
+            "range": 245.0,
+            "status": "ok"
+          },
+          "first_5m_0900_0905": {
+            "high": 177345.0,
+            "low": 176665.0,
+            "mid": 177005.0,
+            "amplitude": 680.0,
+            "candle_count": 1,
+            "status": "ok"
+          },
+          "opening_15m_0900_0915": {
+            "high": 177345.0,
+            "low": 176665.0,
+            "mid": 177005.0,
+            "amplitude": 680.0,
+            "candle_count": 1,
+            "status": "ok"
+          },
+          "range_0900_1000": {
+            "high": 177345.0,
+            "low": 176645.0,
+            "mid": 176995.0,
+            "amplitude": 700.0,
+            "candle_count": 4,
+            "status": "ok"
+          }
+        }
+      }
+    },
     "2026-11-12": {
       "active_timeframe": "15m",
       "source_file": "candles_WING27_15m.json",
       "prev_day": {
-        "pdh": 177565.0,
-        "pdl": 176785.0,
-        "mid": 177175.0,
-        "range": 780.0,
+        "pdh": 178185.0,
+        "pdl": 176645.0,
+        "mid": 177415.0,
+        "range": 1540.0,
         "status": "ok"
       },
       "first_5m_0900_0905": {
@@ -272,10 +347,10 @@
           "timeframe": "15m",
           "source_file": "candles_WING27_15m.json",
           "prev_day": {
-            "pdh": 177565.0,
-            "pdl": 176785.0,
-            "mid": 177175.0,
-            "range": 780.0,
+            "pdh": 178185.0,
+            "pdl": 176645.0,
+            "mid": 177415.0,
+            "range": 1540.0,
             "status": "ok"
           },
           "first_5m_0900_0905": {
@@ -1202,62 +1277,24 @@
             "candle_count": 4,
             "status": "ok"
           }
-        },
-        "5m": {
-          "session_date": "2026-12-01",
-          "prev_session_date": null,
-          "timezone": "America/Sao_Paulo",
-          "timeframe": "5m",
-          "source_file": "candles_WING27_5m.json",
-          "prev_day": {
-            "pdh": null,
-            "pdl": null,
-            "mid": null,
-            "range": null,
-            "status": "empty_window"
-          },
-          "first_5m_0900_0905": {
-            "high": null,
-            "low": null,
-            "mid": null,
-            "amplitude": null,
-            "candle_count": 0,
-            "status": "empty_window"
-          },
-          "opening_15m_0900_0915": {
-            "high": null,
-            "low": null,
-            "mid": null,
-            "amplitude": null,
-            "candle_count": 0,
-            "status": "empty_window"
-          },
-          "range_0900_1000": {
-            "high": null,
-            "low": null,
-            "mid": null,
-            "amplitude": null,
-            "candle_count": 0,
-            "status": "empty_window"
-          }
         }
       }
     },
     "2026-12-02": {
-      "active_timeframe": "5m",
-      "source_file": "candles_WING27_5m.json",
+      "active_timeframe": "15m",
+      "source_file": "candles_WING27_15m.json",
       "prev_day": {
-        "pdh": 178680.0,
+        "pdh": 184725.0,
         "pdl": 178380.0,
-        "mid": 178530.0,
-        "range": 300.0,
+        "mid": 181552.5,
+        "range": 6345.0,
         "status": "ok"
       },
       "first_5m_0900_0905": {
-        "high": 179270.0,
+        "high": 179385.0,
         "low": 178400.0,
-        "mid": 178835.0,
-        "amplitude": 870.0,
+        "mid": 178892.5,
+        "amplitude": 985.0,
         "candle_count": 1,
         "status": "ok"
       },
@@ -1266,7 +1303,7 @@
         "low": 178400.0,
         "mid": 178892.5,
         "amplitude": 985.0,
-        "candle_count": 3,
+        "candle_count": 1,
         "status": "ok"
       },
       "range_0900_1000": {
@@ -1274,7 +1311,7 @@
         "low": 178400.0,
         "mid": 178967.5,
         "amplitude": 1135.0,
-        "candle_count": 12,
+        "candle_count": 4,
         "status": "ok"
       },
       "by_timeframe": {
@@ -1318,40 +1355,40 @@
         },
         "5m": {
           "session_date": "2026-12-02",
-          "prev_session_date": "2026-12-01",
+          "prev_session_date": null,
           "timezone": "America/Sao_Paulo",
           "timeframe": "5m",
           "source_file": "candles_WING27_5m.json",
           "prev_day": {
-            "pdh": 178680.0,
-            "pdl": 178380.0,
-            "mid": 178530.0,
-            "range": 300.0,
-            "status": "ok"
+            "pdh": null,
+            "pdl": null,
+            "mid": null,
+            "range": null,
+            "status": "empty_window"
           },
           "first_5m_0900_0905": {
-            "high": 179270.0,
-            "low": 178400.0,
-            "mid": 178835.0,
-            "amplitude": 870.0,
-            "candle_count": 1,
-            "status": "ok"
+            "high": null,
+            "low": null,
+            "mid": null,
+            "amplitude": null,
+            "candle_count": 0,
+            "status": "empty_window"
           },
           "opening_15m_0900_0915": {
-            "high": 179385.0,
-            "low": 178400.0,
-            "mid": 178892.5,
-            "amplitude": 985.0,
-            "candle_count": 3,
-            "status": "ok"
+            "high": null,
+            "low": null,
+            "mid": null,
+            "amplitude": null,
+            "candle_count": 0,
+            "status": "empty_window"
           },
           "range_0900_1000": {
-            "high": 179535.0,
-            "low": 178400.0,
-            "mid": 178967.5,
-            "amplitude": 1135.0,
-            "candle_count": 12,
-            "status": "ok"
+            "high": null,
+            "low": null,
+            "mid": null,
+            "amplitude": null,
+            "candle_count": 0,
+            "status": "empty_window"
           }
         }
       }
@@ -1360,10 +1397,10 @@
       "active_timeframe": "5m",
       "source_file": "candles_WING27_5m.json",
       "prev_day": {
-        "pdh": 179535.0,
+        "pdh": 177135.0,
         "pdl": 176745.0,
-        "mid": 178140.0,
-        "range": 2790.0,
+        "mid": 176940.0,
+        "range": 390.0,
         "status": "ok"
       },
       "first_5m_0900_0905": {
@@ -1436,10 +1473,10 @@
           "timeframe": "5m",
           "source_file": "candles_WING27_5m.json",
           "prev_day": {
-            "pdh": 179535.0,
+            "pdh": 177135.0,
             "pdl": 176745.0,
-            "mid": 178140.0,
-            "range": 2790.0,
+            "mid": 176940.0,
+            "range": 390.0,
             "status": "ok"
           },
           "first_5m_0900_0905": {
@@ -2559,44 +2596,6 @@
             "status": "ok"
           }
         },
-        "1m": {
-          "session_date": "2026-12-17",
-          "prev_session_date": null,
-          "timezone": "America/Sao_Paulo",
-          "timeframe": "1m",
-          "source_file": "candles_WING27_1m.json",
-          "prev_day": {
-            "pdh": null,
-            "pdl": null,
-            "mid": null,
-            "range": null,
-            "status": "empty_window"
-          },
-          "first_5m_0900_0905": {
-            "high": null,
-            "low": null,
-            "mid": null,
-            "amplitude": null,
-            "candle_count": 0,
-            "status": "empty_window"
-          },
-          "opening_15m_0900_0915": {
-            "high": null,
-            "low": null,
-            "mid": null,
-            "amplitude": null,
-            "candle_count": 0,
-            "status": "empty_window"
-          },
-          "range_0900_1000": {
-            "high": null,
-            "low": null,
-            "mid": null,
-            "amplitude": null,
-            "candle_count": 0,
-            "status": "empty_window"
-          }
-        },
         "5m": {
           "session_date": "2026-12-17",
           "prev_session_date": "2026-12-16",
@@ -2712,40 +2711,40 @@
         },
         "1m": {
           "session_date": "2026-12-18",
-          "prev_session_date": "2026-12-17",
+          "prev_session_date": null,
           "timezone": "America/Sao_Paulo",
           "timeframe": "1m",
           "source_file": "candles_WING27_1m.json",
           "prev_day": {
-            "pdh": 168950.0,
-            "pdl": 167080.0,
-            "mid": 168015.0,
-            "range": 1870.0,
-            "status": "ok"
+            "pdh": null,
+            "pdl": null,
+            "mid": null,
+            "range": null,
+            "status": "empty_window"
           },
           "first_5m_0900_0905": {
-            "high": 168045.0,
-            "low": 167425.0,
-            "mid": 167735.0,
-            "amplitude": 620.0,
-            "candle_count": 2,
-            "status": "ok"
+            "high": null,
+            "low": null,
+            "mid": null,
+            "amplitude": null,
+            "candle_count": 0,
+            "status": "empty_window"
           },
           "opening_15m_0900_0915": {
-            "high": 168045.0,
-            "low": 167425.0,
-            "mid": 167735.0,
-            "amplitude": 620.0,
-            "candle_count": 12,
-            "status": "ok"
+            "high": null,
+            "low": null,
+            "mid": null,
+            "amplitude": null,
+            "candle_count": 0,
+            "status": "empty_window"
           },
           "range_0900_1000": {
-            "high": 168045.0,
-            "low": 167040.0,
-            "mid": 167542.5,
-            "amplitude": 1005.0,
-            "candle_count": 57,
-            "status": "ok"
+            "high": null,
+            "low": null,
+            "mid": null,
+            "amplitude": null,
+            "candle_count": 0,
+            "status": "empty_window"
           }
         },
         "5m": {
@@ -2869,9 +2868,9 @@
           "source_file": "candles_WING27_1m.json",
           "prev_day": {
             "pdh": 168310.0,
-            "pdl": 166560.0,
-            "mid": 167435.0,
-            "range": 1750.0,
+            "pdl": 167365.0,
+            "mid": 167837.5,
+            "range": 945.0,
             "status": "ok"
           },
           "first_5m_0900_0905": {
@@ -2933,6 +2932,157 @@
             "low": 167110.0,
             "mid": 168055.0,
             "amplitude": 1890.0,
+            "candle_count": 12,
+            "status": "ok"
+          }
+        }
+      }
+    },
+    "2026-12-22": {
+      "active_timeframe": "5m",
+      "source_file": "candles_WING27_5m.json",
+      "prev_day": {
+        "pdh": 170880.0,
+        "pdl": 167110.0,
+        "mid": 168995.0,
+        "range": 3770.0,
+        "status": "ok"
+      },
+      "first_5m_0900_0905": {
+        "high": 170065.0,
+        "low": 169075.0,
+        "mid": 169570.0,
+        "amplitude": 990.0,
+        "candle_count": 1,
+        "status": "ok"
+      },
+      "opening_15m_0900_0915": {
+        "high": 170065.0,
+        "low": 168350.0,
+        "mid": 169207.5,
+        "amplitude": 1715.0,
+        "candle_count": 3,
+        "status": "ok"
+      },
+      "range_0900_1000": {
+        "high": 170065.0,
+        "low": 167560.0,
+        "mid": 168812.5,
+        "amplitude": 2505.0,
+        "candle_count": 12,
+        "status": "ok"
+      },
+      "by_timeframe": {
+        "15m": {
+          "session_date": "2026-12-22",
+          "prev_session_date": "2026-12-21",
+          "timezone": "America/Sao_Paulo",
+          "timeframe": "15m",
+          "source_file": "candles_WING27_15m.json",
+          "prev_day": {
+            "pdh": 170880.0,
+            "pdl": 167110.0,
+            "mid": 168995.0,
+            "range": 3770.0,
+            "status": "ok"
+          },
+          "first_5m_0900_0905": {
+            "high": 170065.0,
+            "low": 168350.0,
+            "mid": 169207.5,
+            "amplitude": 1715.0,
+            "candle_count": 1,
+            "status": "ok"
+          },
+          "opening_15m_0900_0915": {
+            "high": 170065.0,
+            "low": 168350.0,
+            "mid": 169207.5,
+            "amplitude": 1715.0,
+            "candle_count": 1,
+            "status": "ok"
+          },
+          "range_0900_1000": {
+            "high": 170065.0,
+            "low": 167560.0,
+            "mid": 168812.5,
+            "amplitude": 2505.0,
+            "candle_count": 4,
+            "status": "ok"
+          }
+        },
+        "1m": {
+          "session_date": "2026-12-22",
+          "prev_session_date": "2026-12-21",
+          "timezone": "America/Sao_Paulo",
+          "timeframe": "1m",
+          "source_file": "candles_WING27_1m.json",
+          "prev_day": {
+            "pdh": 170880.0,
+            "pdl": 167110.0,
+            "mid": 168995.0,
+            "range": 3770.0,
+            "status": "ok"
+          },
+          "first_5m_0900_0905": {
+            "high": 170065.0,
+            "low": 169075.0,
+            "mid": 169570.0,
+            "amplitude": 990.0,
+            "candle_count": 3,
+            "status": "ok"
+          },
+          "opening_15m_0900_0915": {
+            "high": 170065.0,
+            "low": 168350.0,
+            "mid": 169207.5,
+            "amplitude": 1715.0,
+            "candle_count": 13,
+            "status": "ok"
+          },
+          "range_0900_1000": {
+            "high": 170065.0,
+            "low": 167560.0,
+            "mid": 168812.5,
+            "amplitude": 2505.0,
+            "candle_count": 58,
+            "status": "ok"
+          }
+        },
+        "5m": {
+          "session_date": "2026-12-22",
+          "prev_session_date": "2026-12-21",
+          "timezone": "America/Sao_Paulo",
+          "timeframe": "5m",
+          "source_file": "candles_WING27_5m.json",
+          "prev_day": {
+            "pdh": 170880.0,
+            "pdl": 167110.0,
+            "mid": 168995.0,
+            "range": 3770.0,
+            "status": "ok"
+          },
+          "first_5m_0900_0905": {
+            "high": 170065.0,
+            "low": 169075.0,
+            "mid": 169570.0,
+            "amplitude": 990.0,
+            "candle_count": 1,
+            "status": "ok"
+          },
+          "opening_15m_0900_0915": {
+            "high": 170065.0,
+            "low": 168350.0,
+            "mid": 169207.5,
+            "amplitude": 1715.0,
+            "candle_count": 3,
+            "status": "ok"
+          },
+          "range_0900_1000": {
+            "high": 170065.0,
+            "low": 167560.0,
+            "mid": 168812.5,
+            "amplitude": 2505.0,
             "candle_count": 12,
             "status": "ok"
           }

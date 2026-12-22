@@ -1,0 +1,224 @@
+{
+  "versao": "1.0.0",
+  "timezone_padrao": "America/Sao_Paulo",
+  "tolerancia_futuro_seg": 5.0,
+  "spread_maximo_win_pts": 1200.0,
+  "quorum_minimo_b3": 7,
+  "peso_minimo_b3": 0.7,
+  "papeis_core": [
+    "WIN_FUT",
+    "WDO_FUT"
+  ],
+  "papeis_referencia": [
+    "WIN_AJUSTE",
+    "WIN_FECHAMENTO_B3",
+    "WDO_AJUSTE",
+    "WDO_FECHAMENTO_B3"
+  ],
+  "cesta_b3": [
+    "VALE3",
+    "PETR4",
+    "ITUB4",
+    "BBDC4",
+    "WEGE3",
+    "BBAS3",
+    "AXIA3",
+    "B3SA3"
+  ],
+  "defaults_por_classe": {
+    "futuro_indice": {
+      "min_preco": 50000.0,
+      "max_preco": 350000.0,
+      "max_var_pct": 12.0,
+      "max_idade_seg": 30.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    },
+    "futuro_dolar": {
+      "min_preco": 3.0,
+      "max_preco": 10000.0,
+      "max_var_pct": 8.0,
+      "max_idade_seg": 30.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    },
+    "juros_di": {
+      "min_preco": 0.5,
+      "max_preco": 50.0,
+      "max_var_pct": 15.0,
+      "max_di_bps": 150.0,
+      "max_idade_seg": 180.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    },
+    "acao_b3": {
+      "min_preco": 0.5,
+      "max_preco": 500.0,
+      "max_var_pct": 20.0,
+      "max_idade_seg": 60.0,
+      "exigir_book": false,
+      "max_spread_book_pct": 5.0
+    },
+    "adr_etf": {
+      "min_preco": 0.5,
+      "max_preco": 500.0,
+      "max_var_pct": 25.0,
+      "max_premarket_pct": 25.0,
+      "max_idade_seg": 300.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    },
+    "macro_global": {
+      "min_preco": 0.01,
+      "max_preco": 100000.0,
+      "max_var_pct": 15.0,
+      "max_idade_seg": 300.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    },
+    "volatilidade": {
+      "min_preco": 1.0,
+      "max_preco": 200.0,
+      "max_var_pct": 60.0,
+      "max_idade_seg": 300.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    },
+    "referencia_estatica": {
+      "min_preco": 0.01,
+      "max_preco": 350000.0,
+      "max_var_pct": 20.0,
+      "max_idade_seg": 86400.0,
+      "exigir_book": false,
+      "max_spread_book_pct": null
+    }
+  },
+  "ativos": {
+    "WIN_FUT": {
+      "classe": "futuro_indice"
+    },
+    "WDO_FUT": {
+      "classe": "futuro_dolar"
+    },
+    "WIN_AJUSTE": {
+      "classe": "referencia_estatica",
+      "min_preco": 50000.0,
+      "max_preco": 350000.0
+    },
+    "WIN_FECHAMENTO_B3": {
+      "classe": "referencia_estatica",
+      "min_preco": 50000.0,
+      "max_preco": 350000.0
+    },
+    "WDO_AJUSTE": {
+      "classe": "referencia_estatica",
+      "min_preco": 3.0,
+      "max_preco": 10000.0
+    },
+    "WDO_FECHAMENTO_B3": {
+      "classe": "referencia_estatica",
+      "min_preco": 3.0,
+      "max_preco": 10000.0
+    },
+    "DI1_2031": {
+      "classe": "juros_di"
+    },
+    "VALE3": {
+      "classe": "acao_b3"
+    },
+    "PETR4": {
+      "classe": "acao_b3"
+    },
+    "ITUB4": {
+      "classe": "acao_b3"
+    },
+    "BBDC4": {
+      "classe": "acao_b3"
+    },
+    "WEGE3": {
+      "classe": "acao_b3"
+    },
+    "BBAS3": {
+      "classe": "acao_b3"
+    },
+    "AXIA3": {
+      "classe": "acao_b3"
+    },
+    "B3SA3": {
+      "classe": "acao_b3"
+    },
+    "BOVA11": {
+      "classe": "acao_b3",
+      "exigir_book": false
+    },
+    "VALE_ADR": {
+      "classe": "adr_etf"
+    },
+    "PETR_ADR": {
+      "classe": "adr_etf"
+    },
+    "ITUB_ADR": {
+      "classe": "adr_etf"
+    },
+    "BBD_ADR": {
+      "classe": "adr_etf"
+    },
+    "EWZ": {
+      "classe": "adr_etf"
+    },
+    "SP500_FUT": {
+      "classe": "macro_global"
+    },
+    "NASDAQ_FUT": {
+      "classe": "macro_global"
+    },
+    "DXY": {
+      "classe": "macro_global"
+    },
+    "US10Y": {
+      "classe": "macro_global"
+    },
+    "TVC:US10Y": {
+      "classe": "macro_global"
+    },
+    "IRON_ORE": {
+      "classe": "macro_global"
+    },
+    "CRUDE_OIL": {
+      "classe": "macro_global"
+    },
+    "VIX": {
+      "classe": "volatilidade"
+    },
+    "USD_PTAX": {
+      "classe": "macro_global"
+    },
+    "USD_BRL": {
+      "classe": "macro_global"
+    },
+    "GOLD": {
+      "classe": "macro_global"
+    },
+    "USD_MXN": {
+      "classe": "macro_global"
+    },
+    "BBAS_ADR": {
+      "classe": "adr_etf"
+    },
+    "B3_ADR": {
+      "classe": "adr_etf"
+    },
+    "DI1_2027": {
+      "classe": "juros_di"
+    },
+    "DI1_2029": {
+      "classe": "juros_di"
+    },
+    "WIN_LAST_TICK": {
+      "classe": "futuro_indice"
+    },
+    "WDO_LAST_TICK": {
+      "classe": "futuro_dolar"
+    }
+  }
+}

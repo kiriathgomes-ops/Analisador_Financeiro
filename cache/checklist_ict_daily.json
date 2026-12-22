@@ -113,6 +113,120 @@
           ]
         }
       ]
+    },
+    "2026-12-22": {
+      "updated_at": "2026-12-22T08:58:27.505561-03:00",
+      "notes": "",
+      "items": [
+        {
+          "id": "1",
+          "category": "Pré-Mercado (08:30–08:55 BRT)",
+          "label": "Marcar PDH, PDL e Ajuste no WING27",
+          "sublines": [
+            "Apenas níveis principais do dia anterior"
+          ],
+          "checked": false
+        },
+        {
+          "id": "2",
+          "category": "Pré-Mercado (08:30–08:55 BRT)",
+          "label": "Marcar London High e London Low no US500",
+          "sublines": [
+            "Referência de liquidez da madrugada (até a abertura de NY)"
+          ],
+          "checked": false
+        },
+        {
+          "id": "3",
+          "category": "Pré-Mercado (08:30–08:55 BRT)",
+          "label": "Checar notícias de alto impacto dos EUA",
+          "sublines": [
+            "Payroll, CPI, Fed, ISM — ajustar expectativa de volatilidade"
+          ],
+          "checked": false
+        },
+        {
+          "id": "4",
+          "category": "Janela 1: Futuro (09:00–09:45)",
+          "label": "Marcar máxima e mínima da 1ª vela de 5m e do range de 15m",
+          "sublines": [
+            "Evitar perseguir gap direto em cima de PDH/PDL ou Ajuste"
+          ],
+          "checked": false
+        },
+        {
+          "id": "5",
+          "category": "Janela 1: Futuro (09:00–09:45)",
+          "label": "Encerrar novas entradas entre 09:45 e 10:00",
+          "sublines": [
+            "Mercado costuma travar esperando a abertura do à vista"
+          ],
+          "checked": false
+        },
+        {
+          "id": "6",
+          "category": "Janela 2: À Vista (10:00–10:45)",
+          "label": "Marcar máxima e mínima da janela 09:00–10:00",
+          "sublines": [
+            "Alvo clássico do Judas Swing da abertura das ações"
+          ],
+          "checked": false
+        },
+        {
+          "id": "7",
+          "category": "Janela 2: À Vista (10:00–10:45)",
+          "label": "Aguardar varredura + devolução com FVG entre 10:05 e 10:45",
+          "sublines": [
+            "Limpar marcações internas do 1m após 10:45"
+          ],
+          "checked": false
+        },
+        {
+          "id": "8",
+          "category": "Janela 3: NY / Silver Bullet (11:30–12:45)",
+          "label": "Apenas observar o Judas Swing de NY (11:30–12:00)",
+          "sublines": [
+            "Deixar US500 e WING27 varrerem liquidez sem antecipar entrada"
+          ],
+          "checked": false
+        },
+        {
+          "id": "9",
+          "category": "Janela 3: NY / Silver Bullet (11:30–12:45)",
+          "label": "Checar Divergência SMT no Monitor WIN x US500 (--alinhar-win)",
+          "sublines": [
+            "Confirmar alinhamento ou divergência entre topos/fundos"
+          ],
+          "checked": false
+        },
+        {
+          "id": "10",
+          "category": "Gatilho e Risco (Antes do Clique)",
+          "label": "Liquidez varrida + MSS no 1m + FVG de deslocamento",
+          "sublines": [
+            "Entrada no reteste do FVG — nunca no rompimento esticado"
+          ],
+          "checked": false
+        },
+        {
+          "id": "11",
+          "category": "Gatilho e Risco (Antes do Clique)",
+          "label": "Stop técnico cabe dentro de 250 pts (alvo fixo 300 pts)",
+          "sublines": [
+            "Se precisar de mais que 250 pts, pular a operação"
+          ],
+          "checked": false
+        },
+        {
+          "id": "12",
+          "category": "Gatilho e Risco (Antes do Clique)",
+          "label": "Fora da janela 16:00–17:00 BRT",
+          "sublines": [
+            "Sem entradas no fechamento"
+          ],
+          "checked": false
+        }
+      ]
     }
   }
 }
