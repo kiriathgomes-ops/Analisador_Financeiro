@@ -266,14 +266,13 @@ CAMINHO_MT5_ESTRANGEIRO = r"C:\Program Files\MetaTrader 5 - Global\terminal64.ex
 
 
 SCRIPT_COLETOR_ESTRANGEIRO = BASE_DIR / "Coletor_Estrangeiro_CMvA.py"
-
+#
 IDS_MT5_ESTRANGEIRO: List[str] = [
     "SP500_FUT",
     "NASDAQ_FUT",
     "CRUDE_OIL",
     "GOLD",
     "USD_MXN",
-    "VIX",
     "DXY",
 ]
 

@@ -17,11 +17,21 @@ PASTA_COLETAS = os.path.join(PASTA_BASE, "Coletas")
 try:
     from config import CAMINHO_MT5_ESTRANGEIRO as CAMINHO_MT5_GLOBAL
     from config import FILE_MT5_ESTRANGEIRO as _FILE_MT5_ESTRANGEIRO
+    from config import IDS_MT5_ESTRANGEIRO as _IDS_MT5_ESTRANGEIRO
+    from config import MAPEAMENTO_MT5_ESTRANGEIRO as _MAP_MT5_ESTRANGEIRO
     ARQUIVO_SAIDA = os.fspath(_FILE_MT5_ESTRANGEIRO)
 except Exception as e:
     logger.warning("[ESTRANGEIRO] Fallback de config.py aplicado: %s", e)
     CAMINHO_MT5_GLOBAL = r"C:\Program Files\MetaTrader 5 - Global\terminal64.exe"
     ARQUIVO_SAIDA = os.path.join(PASTA_COLETAS, "Dados_MT5_Estrangeiro.json")
+    _IDS_MT5_ESTRANGEIRO = ["SP500_FUT", "NASDAQ_FUT", "CRUDE_OIL", "GOLD", "USD_MXN", "DXY"]
+    _MAP_MT5_ESTRANGEIRO = {
+        "US500": "SP500_FUT",
+        "USTEC": "NASDAQ_FUT",
+        "XTIUSD": "CRUDE_OIL",
+        "XAUUSD": "GOLD",
+        "USDMXN": "USD_MXN",
+    }
 
 FUSO_SERVIDOR = ZoneInfo("Europe/Athens")
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -78,10 +88,10 @@ def _chave_ordenacao_contrato(simbolo: str) -> tuple:
 
 
 def resolver_simbolos_vigentes() -> dict:
-    """
-    Monta o dicionário final {ID_INTERNO: SIMBOLO_MT5}, resolvendo
-    automaticamente os contratos futuros vigentes de VIX e DXY.
-    """
+    """Monta o dicionario final respeitando config.py."""
+    ids_permitidos = set(_IDS_MT5_ESTRANGEIRO or [])
+    base_fixos = {v: k for k, v in (_MAP_MT5_ESTRANGEIRO or {}).items()} or dict(ATIVOS_FIXOS)
+    mapa_final = {k: v for k, v in base_fixos.items() if not ids_permitidos or k in ids_permitidos}
     mapa_final = dict(ATIVOS_FIXOS)
     for simbolo in mapa_final.values():
         mt5.symbol_select(simbolo, True)
@@ -89,6 +99,9 @@ def resolver_simbolos_vigentes() -> dict:
     todos_simbolos = mt5.symbols_get() or []
 
     for id_interno, prefixo in PREFIXOS_FUTUROS.items():
+        if ids_permitidos and id_interno not in ids_permitidos:
+            continue
+
         candidatos = [
             s.name for s in todos_simbolos
             if s.name.upper().startswith(prefixo.upper())
